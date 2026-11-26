@@ -44,7 +44,11 @@ mislabeled. An optional `dictionary()` writes a legacy `infile` dictionary
 
 ## Install
 
-From GitHub:
+```stata
+ssc install datadictionary
+```
+
+To install the development version from this repository instead:
 
 ```stata
 net install datadictionary, from("https://raw.githubusercontent.com/ericabooth/datadictionary-stata-public/main/") replace force
