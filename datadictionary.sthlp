@@ -136,7 +136,7 @@ current metadata - variable labels, value labels, display formats, storage
 types, {help notes}, and characteristics (including {cmd:char[source]}) - to a
 dataset after it has been exported to CSV/Excel and re-imported.  This is the
 portability tool: export the data with {help export_delimited:export delimited},
-{cmd:nolabel} and {cmd:quote} (so value-labeled variables travel as their numeric
+{cmd:nolabel} and {cmd:quote} (so value-labeled variables are saved as their numeric
 codes and text with line breaks stays in one row), hand
 it to a collaborator working in R, Python, or Excel, and when the edited file
 comes back, {help import_delimited:import delimited} it with
@@ -435,17 +435,17 @@ template file cannot be documented; add one placeholder row first).
 
 {pstd}
 {bf:Round-tripping through other packages.}  {cmd:dofile()} exists because a
-CSV or Excel file holds the values but none of the metadata Stata attaches to
+CSV or Excel file contains the values but none of the metadata Stata attaches to
 them:
 export a labeled dataset and the labels, formats, notes, and characteristics
 stay behind.  The relabel do-file is that metadata written as runnable code, so
 a dataset can leave Stata for R, Python, or a collaborator's spreadsheet and
 return fully re-dressed.  Three rules keep the round-trip honest.  Export with
-{cmd:nolabel} so value-labeled variables travel as their numeric codes, which
+{cmd:nolabel} so value-labeled variables are saved as their numeric codes, which
 the {cmd:label values} lines in the do-file reattach; exporting the text labels
 instead turns the column into a string the do-file cannot re-encode.  Export
 with {cmd:quote} and import with {cmd:bindquote(strict)}, or a text value that
-holds a line break (a free-text answer) comes back split across rows.  And leave
+contains a line break (a free-text answer) comes back split across rows.  And leave
 the {help capture} prefixes in place: they turn a renamed or dropped column
 into a skipped line and a receipt entry instead of a failed run, so the do-file
 still works after a collaborator reorganizes the file.

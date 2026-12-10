@@ -1022,12 +1022,12 @@ program define _dd_dofile
     file write `fh' `"*!     import delimited using "share.csv", varnames(1) case(preserve) ///"' _n
     file write `fh' `"*!         bindquote(strict) clear"' _n
     file write `fh' `"*!     do `base'"' _n
-    file write `fh' `"*! Export with -nolabel- so value-labeled variables travel as their numeric"' _n
+    file write `fh' `"*! Export with -nolabel-, which saves value-labeled variables as numeric"' _n
     file write `fh' `"*! codes; this file reattaches the code-to-label mappings.  Every command"' _n
     file write `fh' `"*! below is -capture-d, so a column the collaborator renamed or dropped is"' _n
     file write `fh' `"*! skipped rather than stopping the run; the receipt at the foot reports what"' _n
     file write `fh' `"*! did not match.  -quote- on export and -bindquote(strict)- on import keep a"' _n
-    file write `fh' `"*! text value that holds a line break (a free-text answer) in one row."' _n
+    file write `fh' `"*! text value that contains a line break (a free-text answer) in one row."' _n
     file write `fh' "" _n
 
     * match column names exactly (not by abbreviation), so a renamed column is

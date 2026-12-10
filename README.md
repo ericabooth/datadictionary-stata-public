@@ -91,7 +91,7 @@ the other outputs, and their containing folder.
 
 ### Round-tripping data through R, Python, or Excel
 
-A CSV or Excel file holds the values but none of the labels, formats, notes, and
+A CSV or Excel file contains the values but none of the labels, formats, notes, and
 characteristics Stata attaches to them. `dofile()` writes those as runnable
 code, so a dataset can leave Stata and come back fully re-dressed:
 
@@ -118,7 +118,7 @@ fuzzily relabeled**, and a *receipt* at the foot lists which expected variables
 went missing and which extra columns appeared. Export with `nolabel`, which
 writes numeric codes. If you export the text labels instead, the column comes
 back as a string and the do-file cannot re-encode it. Export with `quote` and
-import with `bindquote(strict)`: without them a free-text value that holds a
+import with `bindquote(strict)`: without them a free-text value that contains a
 line break comes back split across extra rows.
 
 The optional `dictionary()` writes a legacy free-format `infile` dictionary
