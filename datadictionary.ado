@@ -1,5 +1,6 @@
-*! version 1.0.2  09nov2026  Eric A. Booth and Elizabeth Teas
-*! datadictionary: enhanced, over-time-ready codebook generator (a modern descsave)
+*! version 1.0.3  10dec2026  Eric A. Booth and Elizabeth Teas
+*! datadictionary: enhanced, over-time-ready codebook generator
+*! (a modern descsave)
 *! 1.0.1: labels, notes, chars, value-label text, and string values that
 *!        contain $ or a backtick are carried verbatim (macval) instead of
 *!        being macro-expanded, and the relabel do-file escapes them.
@@ -10,6 +11,10 @@
 *!        its rows; open links expand a leading ~ and treat \ paths as
 *!        absolute; wave and file basenames split on \ as well as /; an empty
 *!        dataset (0 observations) is refused with its own message.
+*! 1.0.3: no line of the relabel do-file echoes past 79 columns under -do-:
+*!        the expected-variable list and the long receipt lines continue with
+*!        ///, the lists of missing and extra columns wrap between names,
+*!        and the extra-columns line has a space after its colon.
 *
 *  version 16.0 is the floor the package is tested against; no feature above
 *  that baseline is required.  The caller's data are preserved and restored
@@ -451,7 +456,7 @@ program define datadictionary, rclass
 
     * ---- display ---------------------------------------------------------------------
     local overtime = (`nw' > 0)
-    di as txt _n "datadictionary 1.0.2"
+    di as txt _n "datadictionary 1.0.3"
     if `filesmode' {
         di as txt "  mode: " as res "files" as txt "    files: " as res `nfiles' ///
             as txt "    codebook rows: " as res `nvars'
@@ -1004,7 +1009,7 @@ program define _dd_dofile
 
     tempname fh
     file open `fh' using `"`dofile'"', write text replace
-    file write `fh' `"*! Relabel do-file written by datadictionary 1.0.2"' _n
+    file write `fh' `"*! Relabel do-file written by datadictionary 1.0.3"' _n
     file write `fh' `"*! Source: `srcname'"' _n
     file write `fh' `"*! Generated: `c(current_date)' `c(current_time)'"' _n
     file write `fh' `"*!"' _n
@@ -1014,14 +1019,15 @@ program define _dd_dofile
     file write `fh' `"*! Typical round-trip:"' _n
     file write `fh' `"*!     export delimited using "share.csv", nolabel quote replace"' _n
     file write `fh' `"*!     * ...collaborator edits share.csv in R/Python/Excel and returns it..."' _n
-    file write `fh' `"*!     import delimited using "share.csv", varnames(1) case(preserve) bindquote(strict) clear"' _n
+    file write `fh' `"*!     import delimited using "share.csv", varnames(1) case(preserve) ///"' _n
+    file write `fh' `"*!         bindquote(strict) clear"' _n
     file write `fh' `"*!     do `base'"' _n
     file write `fh' `"*! Export with -nolabel- so value-labeled variables travel as their numeric"' _n
-    file write `fh' `"*! codes; this file reattaches the code-to-label mappings.  Every command below"' _n
-    file write `fh' `"*! is -capture-d, so a column the collaborator renamed or dropped is skipped"' _n
-    file write `fh' `"*! rather than stopping the run; the receipt at the foot reports what did not"' _n
-    file write `fh' `"*! match.  -quote- on export and -bindquote(strict)- on import keep a text"' _n
-    file write `fh' `"*! value that holds a line break (a free-text answer) in one row."' _n
+    file write `fh' `"*! codes; this file reattaches the code-to-label mappings.  Every command"' _n
+    file write `fh' `"*! below is -capture-d, so a column the collaborator renamed or dropped is"' _n
+    file write `fh' `"*! skipped rather than stopping the run; the receipt at the foot reports what"' _n
+    file write `fh' `"*! did not match.  -quote- on export and -bindquote(strict)- on import keep a"' _n
+    file write `fh' `"*! text value that holds a line break (a free-text answer) in one row."' _n
     file write `fh' "" _n
 
     * match column names exactly (not by abbreviation), so a renamed column is
@@ -1125,27 +1131,44 @@ program define _dd_dofile
     * a template with @ standing for the open-quote ` and | for the close-quote
     * ', then subinstr swaps in the real characters and -macval- writes the
     * result verbatim.
-    local T1  `"* ---- re-ingestion receipt: what matched, what did not ----"'
-    local T2  `"local __dd_expected "`vars'""'
-    local T3  `"local __dd_missing """'
-    local T4  `"foreach __dd_v of local __dd_expected {"'
-    local T5  `"    capture confirm variable @__dd_v|, exact"'
-    local T6  `"    if _rc local __dd_missing "@__dd_missing| @__dd_v|""'
-    local T7  `"}"'
-    local T8  `"capture unab __dd_present : _all"'
-    local T9  `"local __dd_extra : list __dd_present - __dd_expected"'
-    local T10 `"local __dd_ne : word count @__dd_expected|"'
-    local T11 `"local __dd_nm : word count @__dd_missing|"'
-    local T12 `"local __dd_nr = @__dd_ne| - @__dd_nm|"'
-    local T13 `"display as text _n "{hline 64}""'
-    local T14 `"display as text "datadictionary relabel receipt""'
-    local T15 `"display as text "  expected variables : @__dd_ne|""'
-    local T16 `"display as text "  restored (matched) : @__dd_nr|""'
-    local T17 `"if "@__dd_missing|" != "" display as text "  NOT found (renamed or dropped?):@__dd_missing|""'
-    local T18 `"if "@__dd_extra|" != "" display as text "  extra columns (added, not in codebook):@__dd_extra|""'
-    local T19 `"display as text "{hline 64}""'
-    local T20 `"set varabbrev @__dd_va|"'
-    forvalues i = 1/20 {
+    * -do- echoes every line with ". " or "> " in front, so no template line
+    * is longer than 77 characters: the expected-variable list is wrapped
+    * across /// continuation lines, the long receipt lines are split the
+    * same way, and the variable lists they print are SMCL paragraphs,
+    * which wrap between names instead of mid-word.
+    local nT 0
+    local T`++nT' `"* ---- re-ingestion receipt: what matched, what did not ----"'
+    local T`++nT' `"local __dd_expected ///"'
+    local vline "   "
+    foreach v of local vars {
+        if strlen(`"`vline' `v' ///"') > 77 {
+            local T`++nT' `"`vline' ///"'
+            local vline "   "
+        }
+        local vline `"`vline' `v'"'
+    }
+    local T`++nT' `"`vline'"'
+    local T`++nT' `"local __dd_missing """'
+    local T`++nT' `"foreach __dd_v of local __dd_expected {"'
+    local T`++nT' `"    capture confirm variable @__dd_v|, exact"'
+    local T`++nT' `"    if _rc local __dd_missing "@__dd_missing| @__dd_v|""'
+    local T`++nT' `"}"'
+    local T`++nT' `"capture unab __dd_present : _all"'
+    local T`++nT' `"local __dd_extra : list __dd_present - __dd_expected"'
+    local T`++nT' `"local __dd_ne : word count @__dd_expected|"'
+    local T`++nT' `"local __dd_nm : word count @__dd_missing|"'
+    local T`++nT' `"local __dd_nr = @__dd_ne| - @__dd_nm|"'
+    local T`++nT' `"display as text _n "{hline 64}""'
+    local T`++nT' `"display as text "datadictionary relabel receipt""'
+    local T`++nT' `"display as text "  expected variables : @__dd_ne|""'
+    local T`++nT' `"display as text "  restored (matched) : @__dd_nr|""'
+    local T`++nT' `"if "@__dd_missing|" != "" display as text ///"'
+    local T`++nT' `"    "{p 2 4 2}NOT found (renamed or dropped?):@__dd_missing|{p_end}""'
+    local T`++nT' `"if "@__dd_extra|" != "" display as text ///"'
+    local T`++nT' `"    "{p 2 4 2}extra columns (added, not in codebook): @__dd_extra|{p_end}""'
+    local T`++nT' `"display as text "{hline 64}""'
+    local T`++nT' `"set varabbrev @__dd_va|"'
+    forvalues i = 1/`nT' {
         local L = subinstr(subinstr(`"`T`i''"', "@", char(96), .), "|", char(39), .)
         file write `fh' `"`macval(L)'"' _n
     }

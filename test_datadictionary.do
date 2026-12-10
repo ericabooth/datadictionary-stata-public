@@ -1,5 +1,5 @@
 * ===========================================================================
-* test_datadictionary.do -- test battery for datadictionary v1.0.2
+* test_datadictionary.do -- test battery for datadictionary v1.0.3
 * Run in batch:
 *     stata-mp -b do test_datadictionary.do ["/path/to/pkg" ["/out/dir"]]
 *   arg 1: folder holding datadictionary.ado (default: the working directory
@@ -665,6 +665,89 @@ while r(eof) == 0 {
 }
 file close `rh'
 assert `hits' >= 2
+
+* ---------------------------------------------------------------------------
+* 4d. 1.0.3: the relabel do-file echoes inside 79 columns.  -do- echoes each
+*     line with ". " or "> " in front.  In 1.0.2 the two receipt lines were
+*     90 characters when echoed and the expected-variable list was one line
+*     however many variables there were, so Stata broke them mid-word.
+* ---------------------------------------------------------------------------
+sysuse auto, clear
+* the label differs across Stata releases, so compare with the one shipped
+local labo0 : variable label make
+datadictionary, dofile("$ddtmp/auto_relabel.do") replace
+* every line the template writes is at most 77 characters (the echo adds 2);
+* the source path and the label and char lines carry the user's own text
+tempname wh
+local nlong 0
+local nlines 0
+local nexp 0
+file open `wh' using "$ddtmp/auto_relabel.do", read text
+file read `wh' line
+while r(eof) == 0 {
+    local ++nlines
+    local datal = strpos(`"`macval(line)'"', "*! Source:") == 1 |              ///
+        strpos(`"`macval(line)'"', "label define ") == 1 |                     ///
+        strpos(`"`macval(line)'"', "capture label variable ") == 1 |           ///
+        strpos(`"`macval(line)'"', "capture char define ") == 1
+    if !`datal' & ustrlen(`"`macval(line)'"') > 77 local ++nlong
+    if strpos(`"`macval(line)'"', "local __dd_expected ///") == 1 local ++nexp
+    file read `wh' line
+}
+file close `wh'
+assert `nlines' > 40
+assert `nlong' == 0
+assert `nexp' == 1
+
+* run it on a stripped copy with dropped and added columns, at the batch
+* default line size, and read the run back from a log
+export delimited using "$ddtmp/auto.csv", nolabel replace
+import delimited using "$ddtmp/auto.csv", varnames(1) case(preserve) clear
+drop price mpg rep78 headroom trunk weight length turn displacement
+forvalues j = 1/6 {
+    gen added_column_number_`j' = `j'
+}
+local ls4d = c(linesize)
+set linesize 79
+capture log close dd4d
+quietly log using "$ddtmp/auto_relabel_run.log", text replace name(dd4d)
+do "$ddtmp/auto_relabel.do"
+quietly log close dd4d
+set linesize `ls4d'
+local labo : variable label make
+assert `"`labo'"' == `"`labo0'"' & `"`labo'"' != ""
+* a "> " line after anything but a command echo is Stata wrapping output
+local wraps 0
+local prevcmd 0
+local started 0
+local hitnf 0
+local hitex 0
+local hitnum 0
+file open `wh' using "$ddtmp/auto_relabel_run.log", read text
+file read `wh' line
+while r(eof) == 0 {
+    local lead = substr(`"`macval(line)'"', 1, 2)
+    if "`lead'" == ". " local started 1
+    if `started' {
+        if "`lead'" == "> " {
+            if !`prevcmd' local ++wraps
+        }
+        else {
+            local prevcmd = "`lead'" == ". " | ///
+                ustrregexm(`"`macval(line)'"', "^ *[0-9]+\. ")
+        }
+    }
+    if strpos(`"`macval(line)'"', "  NOT found (renamed or dropped?): price mpg") == 1 local hitnf 1
+    if strpos(`"`macval(line)'"', "  extra columns (added, not in codebook): added_column_number_1") == 1 local hitex 1
+    if `"`macval(line)'"' == "  restored (matched) : 3" local hitnum 1
+    file read `wh' line
+}
+file close `wh'
+assert `started' == 1
+assert `wraps' == 0
+assert `hitnf' == 1
+assert `hitex' == 1
+assert `hitnum' == 1
 
 * variables but 0 observations: error 2000 with its own message
 clear

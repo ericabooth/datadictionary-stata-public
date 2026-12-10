@@ -224,6 +224,16 @@ See `help datadictionary` for details on every option.
 
 ## Changes
 
+- **1.0.3 (2026-12-10):** running the relabel do-file no longer wraps its
+  echoed lines mid-word at Stata's default line size. The receipt lines
+  that report missing and extra columns were 90 characters long when echoed
+  and broke inside a macro name; each is now a command continued with `///`.
+  The list of expected variables, which used to be written on one line
+  however many variables there were, is wrapped the same way, and so are the
+  `import delimited` line of the recipe and one comment line in the file's
+  header. The lists of missing and extra columns print as wrapped paragraphs
+  that break between names, and the extra-columns line now has a space after
+  its colon, like the missing-columns line.
 - **1.0.2 (2026-11-09):** works when the temp folder path contains a space
   (every call used to stop with `invalid 'dir'`, r(198)). The `srctag` column
   now reads `char varname[source]`, the stamp that `srctag`, `combineall`, and
