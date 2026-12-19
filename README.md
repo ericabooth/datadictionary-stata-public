@@ -28,8 +28,8 @@ history.
 In-memory mode documents the dataset in memory (optionally restricted by
 `varlist`/`if`/`in`), and with `wave(varname)` documents a stitched file with
 one codebook row per variable per wave. A variable that is all-missing within a
-wave shows `pctmiss` 100 for that wave, meaning *absent or never answered*: a
-stitched file cannot tell the two apart. The caller's data are preserved and
+wave shows `pctmiss` 100 for that wave, meaning *absent or never answered*: in a
+stitched file the two cannot be told apart. The caller's data are preserved and
 restored untouched in both modes. There are no dependencies beyond
 Stata 16.0.
 
@@ -38,7 +38,7 @@ In-memory mode also writes a **relabel do-file** (`dofile()`), the classic
 storage type, note, and characteristic after a dataset has been round-tripped
 through CSV/Excel and another package (R, Python, a collaborator's
 spreadsheet). It is `capture`-guarded and prints a re-ingestion receipt, so a
-renamed or dropped column is skipped and reported, so nothing is silently
+renamed or dropped column is skipped and reported rather than silently
 mislabeled. An optional `dictionary()` writes a legacy `infile` dictionary
 (`.dct`) for a typed whitespace-delimited read.
 
@@ -93,7 +93,7 @@ the other outputs, and their containing folder.
 
 A CSV or Excel file contains the values but none of the labels, formats, notes, and
 characteristics Stata attaches to them. `dofile()` writes those as runnable
-code, so a dataset can leave Stata and come back fully re-dressed:
+code, so a dataset can leave Stata and come back with its metadata restored:
 
 ```stata
 * 1. document + generate the relabel do-file
@@ -122,7 +122,7 @@ import with `bindquote(strict)`: without them a free-text value that contains a
 line break comes back split across extra rows.
 
 The optional `dictionary()` writes a legacy free-format `infile` dictionary
-(`.dct`) that reads a **whitespace-delimited** export in one typed step. A
+(`.dct`) that `infile` uses to read a **whitespace-delimited** export in one typed step. A
 `.dct` records storage type and variable label only, with no value labels,
 notes, or characteristics, so the do-file is the complete tool. The dictionary
 is there for teams that want one:
@@ -244,7 +244,7 @@ See `help datadictionary` for details on every option.
   clickable open links expand a leading `~` and treat `\` paths as absolute,
   and wave names and output basenames split on `\` as well as `/`. An empty
   dataset is refused with its own message.
-- **1.0.1 (2026-11-09):** text from the data is carried verbatim. A `$` or a
+- **1.0.1 (2026-11-09):** text from the data is kept verbatim. A `$` or a
   backtick in a variable label, value-label text, note, characteristic
   (including `srctag`), string example value, or string wave value used to be
   macro-expanded: `Price in $USD` became `Price in ` on screen, in

@@ -83,7 +83,7 @@ is rejected as {it:option exa() not allowed} (error 198); spell out
 
 {pstd}
 {cmd:datadictionary} generates a codebook: one row per variable (per variable-wave
-in files mode) holding the variable's name, storage type, display format,
+in files mode) containing the variable's name, storage type, display format,
 variable label, value-label name, N nonmissing, % missing, number of distinct
 values, numeric summary statistics (mean, sd, min, median, max; blank for
 strings), example values, stored {help notes}, and characteristics
@@ -132,8 +132,8 @@ append), so the {cmd:changed} flag stays blank; use files mode over the
 original wave files to detect and flag those.{p_end}
 
 {phang}{cmd:dofile(}{it:filename}{cmd:)} writes a do-file that re-applies the
-current metadata - variable labels, value labels, display formats, storage
-types, {help notes}, and characteristics (including {cmd:char[source]}) - to a
+current metadata (variable labels, value labels, display formats, storage
+types, {help notes}, and characteristics, including {cmd:char[source]}) to a
 dataset after it has been exported to CSV/Excel and re-imported.  This is the
 portability tool: export the data with {help export_delimited:export delimited},
 {cmd:nolabel} and {cmd:quote} (so value-labeled variables are saved as their numeric
@@ -141,7 +141,7 @@ codes and text with line breaks stays in one row), hand
 it to a collaborator working in R, Python, or Excel, and when the edited file
 comes back, {help import_delimited:import delimited} it with
 {cmd:bindquote(strict)} and {cmd:do} the
-generated file to restore everything Stata knew.  Each command is prefixed with
+generated file to restore all of that metadata.  Each command is prefixed with
 {help capture}, and the file sets {cmd:varabbrev off}, so a column the
 collaborator renamed or dropped is skipped instead of being fuzzily
 relabeled; a
@@ -197,15 +197,15 @@ see {help datadictionary##output:Output} below.  {cmd:.xlsx} is appended when no
 extension is given.{p_end}
 
 {phang}{cmd:saving(}{it:filename}{cmd:)} saves the codebook itself as a
-Stata dataset, one row per variable (per variable-wave in over-time modes) - the
+Stata dataset, one row per variable (per variable-wave in over-time modes), which is the
 descsave-style machine-readable product.  In-memory cross-sectional runs write
 these 17 columns, in this order: {cmd:name}, {cmd:type}, {cmd:format},
 {cmd:varlab}, {cmd:vallab}, {cmd:n}, {cmd:pctmiss}, {cmd:distinct}, {cmd:mean},
 {cmd:sd}, {cmd:min}, {cmd:p50}, {cmd:max}, {cmd:examples}, {cmd:notes},
 {cmd:srctag}, {cmd:chars}.  Each one has a variable label naming its contents.
 Over-time modes ({cmd:wave()}, {cmd:files()}, {cmd:folder()}) prepend
-{cmd:wave} and {cmd:wavenum} - the leading order is {cmd:wave}, {cmd:name},
-{cmd:wavenum}, then {cmd:type} onward - and append {cmd:changed}, for 20 columns;
+{cmd:wave} and {cmd:wavenum} (the leading order is {cmd:wave}, {cmd:name},
+{cmd:wavenum}, then {cmd:type} onward) and append {cmd:changed}, for 20 columns;
 {cmd:changed} is populated in files mode only and stays blank in {cmd:wave()}
 mode.  Code against these names, not against the screen table, which abbreviates
 its headers: {cmd:distinct} prints as {cmd:dist} and {cmd:pctmiss} prints as
@@ -281,7 +281,7 @@ all; the {cmd:Changes} sheet reports it as {cmd:variable added} or
 
 {pstd}
 The {cmd:changed} column (files mode) flags a variable whose {cmd:label} was
-reworded or whose value-label {cmd:categories} changed from the previous wave -
+reworded or whose value-label {cmd:categories} changed from the previous wave,
 a signal that the variable may no longer mean the same thing.  A stitched panel
 keeps only one label set per variable, so in-memory {cmd:wave()} mode cannot
 detect this and leaves {cmd:changed} blank; use files mode over the original
@@ -332,7 +332,7 @@ usual):{p_end}
 {phang2}{cmd:. datadictionary, folder("waves") pattern("staff_*.dta") excel(staff_codebook) replace}{p_end}
 
 {pstd}An already-stitched panel (per-wave statistics and missingness; label
-changes are not detectable once stitched - use files mode for those).  Stack the
+changes are not detectable once stitched, so use files mode for those).  Stack the
 same three waves, keep a wave identifier, and document the result:{p_end}
 
 {phang2}{cmd:. use staff_w1, clear}{p_end}
@@ -361,8 +361,8 @@ see what did not line up:{p_end}
 {phang2}{cmd:. import delimited using staff.csv, varnames(1) case(preserve) bindquote(strict) clear}{p_end}
 {phang2}{cmd:. do staff_relabel}{p_end}
 
-{pstd}The optional dictionary reads a whitespace-delimited export in one typed
-{help infile} step (storage type and variable label only):{p_end}
+{pstd}With the optional dictionary, {help infile} reads a whitespace-delimited export in one typed
+step (storage type and variable label only):{p_end}
 
 {phang2}{cmd:. export delimited using staff.txt, delimiter(tab) nolabel quote replace}{p_end}
 {phang2}{cmd:. infile using staff.dct, clear}{p_end}
@@ -387,7 +387,7 @@ is no longer recoverable from the combined file.  Run {cmd:datadictionary} over 
 original wave files, before or alongside stitching, to keep that history.
 
 {pstd}
-{bf:Text is carried verbatim.}  Labels, value-label text, notes,
+{bf:Text is kept verbatim.}  Labels, value-label text, notes,
 characteristics, string example values, and string wave values that contain
 {cmd:$} or a backtick appear unchanged on screen, in {cmd:saving()}, in the
 workbook, and in {cmd:dofile()}.  (Version 1.0.0 expanded {cmd:$}{it:name} as
@@ -440,7 +440,7 @@ them:
 export a labeled dataset and the labels, formats, notes, and characteristics
 stay behind.  The relabel do-file is that metadata written as runnable code, so
 a dataset can leave Stata for R, Python, or a collaborator's spreadsheet and
-return fully re-dressed.  Three rules keep the round-trip honest.  Export with
+return with its metadata restored.  Three rules keep the round-trip working.  Export with
 {cmd:nolabel} so value-labeled variables are saved as their numeric codes, which
 the {cmd:label values} lines in the do-file reattach; exporting the text labels
 instead turns the column into a string the do-file cannot re-encode.  Export
