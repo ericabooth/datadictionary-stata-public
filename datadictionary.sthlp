@@ -466,6 +466,18 @@ prints a rich per-variable report but stores no machine-readable product;
 tracks how the file changes across waves.
 
 
+{title:Companion book}
+
+{pstd}
+{cmd:datadictionary} is used in Chapters 5 and 6 of:{p_end}
+
+{phang}
+Booth, E. A., and E. Teas.  January 2027.
+{it:Applied Program Evaluation Using Stata: A Practical Workflow from Data to}
+{it:Deliverables}.  Austin, TX: Applied Evidence Press.
+{browse "https://ericabooth.github.io/applied-evaluation-stata/"}{p_end}
+
+
 {title:Authors}
 
 {pstd}

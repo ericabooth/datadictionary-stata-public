@@ -256,6 +256,14 @@ See `help datadictionary` for details on every option.
   because the `note` command expands its text a second time. Value labels are
   read with `st_vlload` instead of `uselabel`, which expanded `$` the same way.
 
+## Companion book
+
+`datadictionary` is used in Chapters 5 and 6 of:
+
+Booth, E. A., and E. Teas. January 2027. *Applied Program Evaluation Using Stata:
+A Practical Workflow from Data to Deliverables*. Austin, TX: Applied Evidence Press.
+<https://ericabooth.github.io/applied-evaluation-stata/>
+
 ## License
 
 MIT. See [LICENSE](LICENSE). Copyright (c) 2026 Eric A. Booth and Elizabeth Teas.
