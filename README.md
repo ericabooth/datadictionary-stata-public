@@ -225,37 +225,10 @@ See `help datadictionary` for details on every option.
 
 ## Changes
 
-- **1.0.3 (2026-12-10):** running the relabel do-file no longer wraps its
-  echoed lines mid-word at Stata's default line size. The receipt lines
-  that report missing and extra columns were 90 characters long when echoed
-  and broke inside a macro name; each is now a command continued with `///`.
-  The list of expected variables, which used to be written on one line
-  however many variables there were, is wrapped the same way, and so are the
-  `import delimited` line of the recipe and one comment line in the file's
-  header. The lists of missing and extra columns print as wrapped paragraphs
-  that break between names, and the extra-columns line now has a space after
-  its colon, like the missing-columns line.
-- **1.0.2 (2026-11-09):** works when the temp folder path contains a space
-  (every call used to stop with `invalid 'dir'`, r(198)). The `srctag` column
-  now reads `char varname[source]`, the stamp that `srctag` and `combineall`
-  write; it used to read `char[srctag]`, which neither of them
-  writes, so the column was always empty. The round-trip recipe (README, help,
-  and the header of every relabel do-file) exports with `quote` and imports
-  with `bindquote(strict)`, so text with line breaks keeps its rows. The
-  clickable open links expand a leading `~` and treat `\` paths as absolute,
-  and wave names and output basenames split on `\` as well as `/`. An empty
-  dataset is refused with its own message.
-- **1.0.1 (2026-11-09):** text from the data is kept verbatim. A `$` or a
-  backtick in a variable label, value-label text, note, characteristic
-  (including `srctag`), string example value, or string wave value used to be
-  macro-expanded: `Price in $USD` became `Price in ` on screen, in
-  `saving()`, in the workbook, and in the `dofile()` relabel file (so running
-  that file overwrote a good label with the mangled one), and a backtick in a
-  string value stopped the command with r(132). The relabel do-file now
-  escapes `$` and backticks, writes value labels itself instead of copying
-  `label save` output, and restores notes through their characteristics,
-  because the `note` command expands its text a second time. Value labels are
-  read with `st_vlload` instead of `uselabel`, which expanded `$` the same way.
+- **1.0.3** (2026-12-10): the relabel do-file and its messages fit an 80-column window.
+- **1.0.2** (2026-11-09): the `srctag` column shows the `source` tag that `srctag` and `combineall` write. The round-trip recipe keeps text with line breaks. The clickable open links accept `~` and Windows paths.
+- **1.0.1** (2026-11-09): `$` and backticks in labels, notes, characteristics, and string values are kept as typed on screen, in the workbook, and in the relabel do-file.
+- **1.0.0** (2026-07-14): first release.
 
 ## Companion book
 

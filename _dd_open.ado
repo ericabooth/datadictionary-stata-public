@@ -3,14 +3,9 @@
 *! operating system's own handler.  Called from the click-to-run links the
 *! command prints when it finishes.
 *!
-*! Why this exists rather than SMCL's {browse}: {browse} hands its target to
-*! the platform's URL machinery, and on macOS a local path passed that way can
-*! throw an uncaught exception inside NSURLComponents and abort Stata (seen in
-*! StataNow 19.5 on macOS 26.5, crash report ending in
-*! -[_NSURLComponentsBridge setScheme:]).  A browser is also the wrong handler
-*! for a .xlsx, a .dta, or a folder.  {stata ...} links run a Stata command,
-*! which never reaches that code path, and the OS opener picks the right
-*! application for each file type.
+*! It uses the operating system's own opener rather than SMCL's {browse},
+*! because the opener picks the right application for a .xlsx, a .dta, or a
+*! folder.  The printed links are {stata ...} links that run this program.
 *!
 *! The path arrives through a global rather than as a literal argument so the
 *! SMCL directive stays free of quotes, spaces, and colons: a Windows path

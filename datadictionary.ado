@@ -1,20 +1,12 @@
 *! version 1.0.3  10dec2026  Eric A. Booth and Elizabeth Teas
 *! datadictionary: enhanced, over-time-ready codebook generator
 *! (a modern descsave)
-*! 1.0.1: labels, notes, chars, value-label text, and string values that
-*!        contain $ or a backtick are carried verbatim (macval) instead of
-*!        being macro-expanded, and the relabel do-file escapes them.
-*! 1.0.2: works when the temp folder path has a space (tempfiles quoted);
-*!        the srctag column reads char[source], the stamp srctag, combineall
-*!        and projectbuilder write; the round-trip recipe exports with quote
-*!        and imports with bindquote(strict), so text with line breaks keeps
-*!        its rows; open links expand a leading ~ and treat \ paths as
-*!        absolute; wave and file basenames split on \ as well as /; an empty
-*!        dataset (0 observations) is refused with its own message.
-*! 1.0.3: no line of the relabel do-file echoes past 79 columns under -do-:
-*!        the expected-variable list and the long receipt lines continue with
-*!        ///, the lists of missing and extra columns wrap between names,
-*!        and the extra-columns line has a space after its colon.
+* 1.0.3  10dec2026  relabel do-file and its messages fit 80 columns
+* 1.0.2  09nov2026  srctag column reads char varname[source]; round-trip recipe
+*                   keeps text with line breaks; open links accept ~ and \ paths
+* 1.0.1  09nov2026  $ and backticks in labels, notes, characteristics, and string
+*                   values kept as typed
+* 1.0.0  14jul2026  first release
 *
 *  version 16.0 is the floor the package is tested against; no feature above
 *  that baseline is required.  The caller's data are preserved and restored
