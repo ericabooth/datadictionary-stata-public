@@ -559,13 +559,12 @@ capture datadictionary, files("$ddtmp/does_not_exist.dta")
 assert _rc == 601
 
 * ---------------------------------------------------------------------------
-* 4b. $ and backticks in data text (1.0.1).  Labels, chars, notes, value-label
+* 4b. $ and backticks in data text.  Labels, chars, notes, value-label
 *     text, and string values must reach the codebook, the screen, and the
-*     relabel do-file verbatim.  1.0.0 expanded $USD to "" (and wrote the
-*     mangled label into the do-file) and stopped with r(132) on a backtick.
+*     relabel do-file verbatim.
 *     The texts are built with char() so this file never holds a live $ or `.
 * ---------------------------------------------------------------------------
-global USD "EXPANDED"                    // a live global the bug would leak
+global USD "EXPANDED"                    // a live global that must not be expanded
 local vlab   = "Price in " + char(36) + "USD"
 local ulab   = char(36) + "USD nominal"
 local ntxt   = "cost in " + char(36) + "USD, it" + char(96) + "s firm"
@@ -615,7 +614,7 @@ local got : label origin 0
 assert `"`macval(got)'"' == `"`macval(olab)'"'
 local got : label origin 1
 assert `"`macval(got)'"' == `"`macval(oblab)'"'
-* a backtick in a string value alone used to stop the command with r(132)
+* a backtick in a string value alone
 clear
 set obs 3
 gen str60 txt = "plain"
@@ -667,10 +666,8 @@ file close `rh'
 assert `hits' >= 2
 
 * ---------------------------------------------------------------------------
-* 4d. 1.0.3: the relabel do-file echoes inside 79 columns.  -do- echoes each
-*     line with ". " or "> " in front.  In 1.0.2 the two receipt lines were
-*     90 characters when echoed and the expected-variable list was one line
-*     however many variables there were, so Stata broke them mid-word.
+* 4d. The relabel do-file echoes inside 79 columns.  -do- echoes each line
+*     with ". " or "> " in front.
 * ---------------------------------------------------------------------------
 sysuse auto, clear
 * the label differs across Stata releases, so compare with the one shipped
