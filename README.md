@@ -11,8 +11,8 @@ it is, what its codes mean, and what values are common in it. Assembling that by
 hand means running `describe`, `summarize`, `codebook`, and `tab` and holding the
 four outputs in your head at once. Everything goes to the screen, to a
 machine-readable `.dta`, and to the Excel workbook, including the
-`char varname[source]` provenance stamp written by the companion `srctag`,
-`combineall`, and `projectbuilder` tools (shown in the `srctag` column).
+`char varname[source]` provenance stamp written by the companion `srctag` and
+`combineall` tools (shown in the `srctag` column).
 
 That works on any cross-sectional dataset. When a study runs in waves, point
 `datadictionary` at the wave files (`files()` or `folder()`) and it stacks a
@@ -112,8 +112,8 @@ import delimited using staff.csv, varnames(1) case(preserve) bindquote(strict) c
 do staff_relabel
 ```
 
-The generated do-file sets `varabbrev off` and `capture`-prefixes every
-command, so a column the collaborator renamed or dropped is **skipped, not
+The generated do-file sets `varabbrev off`, and each line that refers to a column is
+guarded with `capture`, so a column the collaborator renamed or dropped is **skipped, not
 fuzzily relabeled**, and a *receipt* at the foot lists which expected variables
 went missing and which extra columns appeared. Export with `nolabel`, which
 writes numeric codes. If you export the text labels instead, the column comes
@@ -128,6 +128,7 @@ notes, or characteristics, so the do-file is the complete tool. The dictionary
 is there for teams that want one:
 
 ```stata
+datadictionary, dictionary(staff) replace
 export delimited using staff.txt, delimiter(tab) nolabel quote replace
 infile using staff.dct, clear
 ```
@@ -184,7 +185,7 @@ See `help datadictionary` for details on every option.
 
 | Result        | Meaning                                                              |
 | ------------- | -------------------------------------------------------------------- |
-| `r(nvars)`    | number of codebook rows: variables documented (variable-waves in files mode) |
+| `r(nvars)`    | number of codebook rows: variables documented (variable-waves in over-time modes) |
 | `r(nchanges)` | number of changes detected across waves (0 outside files mode)        |
 | `r(xlsx)`     | path of the Excel workbook written (only with `excel()`)              |
 | `r(dta)`      | path of the codebook dataset written (only with `saving()`)           |
@@ -236,8 +237,8 @@ See `help datadictionary` for details on every option.
   its colon, like the missing-columns line.
 - **1.0.2 (2026-11-09):** works when the temp folder path contains a space
   (every call used to stop with `invalid 'dir'`, r(198)). The `srctag` column
-  now reads `char varname[source]`, the stamp that `srctag`, `combineall`, and
-  `projectbuilder` write; it used to read `char[srctag]`, which none of them
+  now reads `char varname[source]`, the stamp that `srctag` and `combineall`
+  write; it used to read `char[srctag]`, which neither of them
   writes, so the column was always empty. The round-trip recipe (README, help,
   and the header of every relabel do-file) exports with `quote` and imports
   with `bindquote(strict)`, so text with line breaks keeps its rows. The
@@ -258,11 +259,17 @@ See `help datadictionary` for details on every option.
 
 ## Companion book
 
-`datadictionary` is used in Chapters 5 and 6 of:
+`datadictionary` is used in Chapters 5, 6, and 13 of:
 
 Booth, E. A., and E. Teas. January 2027. *Applied Program Evaluation Using Stata:
 A Practical Workflow from Data to Deliverables*. Austin, TX: Applied Evidence Press.
 <https://ericabooth.github.io/applied-evaluation-stata/>
+
+## Authors
+
+Eric A. Booth, Sr Researcher, Texas 2036 (eric.a.booth@gmail.com)
+
+Elizabeth Teas, Sr Research Scientist, Far Harbor, LLC (easohns@gmail.com)
 
 ## License
 

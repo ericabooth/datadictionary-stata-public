@@ -61,7 +61,7 @@ waves):{p_end}
 {synopt :{opth ex:cel(filename)}}write a multi-sheet .xlsx codebook{p_end}
 {synopt :{opth sav:ing(filename)}}save the codebook itself as a .dta, one row per variable (per variable-wave in over-time modes){p_end}
 {synopt :{opt flow(filename)}}append {cmd:pct_answered_sm} and {cmd:skipped_by_sm} from a {cmd:surveymap} journal, matched on variable name{p_end}
-{synopt :{opt rep:lace}}overwrite existing {cmd:excel()} and {cmd:saving()} files{p_end}
+{synopt :{opt rep:lace}}overwrite existing {cmd:excel()}, {cmd:saving()}, {cmd:dofile()}, and {cmd:dictionary()} files{p_end}
 {synopt :{opt exam:ples(#)}}distinct example values shown for string variables; default {cmd:examples(3)}{p_end}
 {synopt :{opt top(#)}}top categories by frequency shown for value-labeled variables; default {cmd:top(5)}{p_end}
 {synopt :{opt noch:ars}}skip characteristics (both the {cmd:srctag} and {cmd:chars} columns){p_end}
@@ -83,13 +83,13 @@ is rejected as {it:option exa() not allowed} (error 198); spell out
 
 {pstd}
 {cmd:datadictionary} generates a codebook: one row per variable (per variable-wave
-in files mode) containing the variable's name, storage type, display format,
-variable label, value-label name, N nonmissing, % missing, number of distinct
-values, numeric summary statistics (mean, sd, min, median, max; blank for
-strings), example values, stored {help notes}, and characteristics
+in over-time modes) containing the variable's name, storage type, display
+format, variable label, value-label name, N nonmissing, % missing, number of
+distinct values, numeric summary statistics (mean, sd, min, median, max;
+blank for strings), example values, stored {help notes}, and characteristics
 ({help char}), including the {cmd:char} {it:varname}{cmd:[source]} provenance
-stamp written by the authors' {cmd:srctag}, {cmd:combineall}, and
-{cmd:projectbuilder} tools.  Results are displayed
+stamp written by the authors' {cmd:srctag} and {cmd:combineall} tools.
+Results are displayed
 compactly in the Results window and can be written to a machine-readable
 .dta ({cmd:saving()}) and a multi-sheet Excel workbook ({cmd:excel()}).
 
@@ -141,10 +141,10 @@ codes and text with line breaks stays in one row), hand
 it to a collaborator working in R, Python, or Excel, and when the edited file
 comes back, {help import_delimited:import delimited} it with
 {cmd:bindquote(strict)} and {cmd:do} the
-generated file to restore all of that metadata.  Each command is prefixed with
-{help capture}, and the file sets {cmd:varabbrev off}, so a column the
-collaborator renamed or dropped is skipped instead of being fuzzily
-relabeled; a
+generated file to restore all of that metadata.  Each line that refers to a
+column is guarded with {help capture}, and the file sets {cmd:varabbrev off},
+so a column the collaborator renamed or dropped is skipped instead of being
+fuzzily relabeled; a
 {it:receipt} at the foot of the file reports which expected variables were not
 found and which extra columns appeared.  A {cmd:$} or a backtick in a label,
 note, or characteristic is written escaped ({cmd:\$}, {cmd:\`}), so running
@@ -228,7 +228,8 @@ surveymap journal stops the command with error 459.  Works in every
 mode.{p_end}
 
 {phang}{cmd:replace} permits overwriting; without it an existing
-{cmd:excel()} or {cmd:saving()} file stops the command with error 602.{p_end}
+{cmd:excel()}, {cmd:saving()}, {cmd:dofile()}, or {cmd:dictionary()} file
+stops the command with error 602.{p_end}
 
 {phang}{cmd:examples(}{it:#}{cmd:)} sets how many distinct example values are
 reported for string variables (comma-separated, in sorted order); the default
@@ -240,8 +241,8 @@ default is 5.{p_end}
 
 {phang}{cmd:nochars} skips characteristics entirely: neither the
 {cmd:srctag} column (harvested from {cmd:char} {it:varname}{cmd:[source]},
-the provenance stamp written by the authors' {cmd:srctag}, {cmd:combineall},
-and {cmd:projectbuilder} tools; a variable with no {cmd:[source]} but a
+the provenance stamp written by the authors' {cmd:srctag} and
+{cmd:combineall} tools; a variable with no {cmd:[source]} but a
 {cmd:[srctag]} characteristic shows that one) nor the
 {cmd:chars} column (all other characteristics, concatenated as
 {it:name=value} pairs) is filled.{p_end}
@@ -298,7 +299,7 @@ signatures alike, so change detection is unaffected.{p_end}
 
 {pstd}{cmd:datadictionary} stores the following in {cmd:r()}:{p_end}
 {synoptset 16 tabbed}{...}
-{synopt :{cmd:r(nvars)}}number of codebook rows: variables documented (variable-waves in files mode){p_end}
+{synopt :{cmd:r(nvars)}}number of codebook rows: variables documented (variable-waves in over-time modes){p_end}
 {synopt :{cmd:r(nchanges)}}number of changes detected across waves (0 outside files mode){p_end}
 {synopt :{cmd:r(xlsx)}}path of the Excel workbook written (only with {cmd:excel()}){p_end}
 {synopt :{cmd:r(dta)}}path of the codebook dataset written (only with {cmd:saving()}){p_end}
@@ -469,7 +470,7 @@ tracks how the file changes across waves.
 {title:Companion book}
 
 {pstd}
-{cmd:datadictionary} is used in Chapters 5 and 6 of:{p_end}
+{cmd:datadictionary} is used in Chapters 5, 6, and 13 of:{p_end}
 
 {phang}
 Booth, E. A., and E. Teas.  January 2027.

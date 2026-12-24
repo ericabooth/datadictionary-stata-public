@@ -4,16 +4,16 @@ d
 d A modern descsave. datadictionary builds an Excel codebook that puts each
 d variable's statistics, % missing, distinct count, common values, labels, and
 d notes side by side (one row per variable, or per variable-wave over time),
-d including the srctag char written by combineall/projectbuilder. Results go to
-d the screen, a machine-readable .dta, and a multi-sheet workbook, with clickable
-d links to open them. For a study run in waves, files() / folder() stack a
-d per-wave row per variable and add a "changed" column flagging any variable
-d whose label or category set shifted since the previous wave (only detectable
-d from the original wave files, since stitching destroys per-wave value labels).
-d In-memory mode can also write a capture-guarded relabel do-file (dofile()) that
-d re-applies labels, formats, notes, and chars after a CSV/Excel round-trip
-d through another package, with a re-ingestion receipt, plus an optional infile
-d dictionary (dictionary()).
+d including the char[source] provenance stamp written by srctag and combineall.
+d Results go to the screen, a machine-readable .dta, and a multi-sheet workbook,
+d with clickable links to open them. For a study run in waves, files() /
+d folder() stack a per-wave row per variable and add a "changed" column flagging
+d any variable whose label or category set shifted since the previous wave (only
+d detectable from the original wave files, since stitching destroys per-wave
+d value labels). In-memory mode can also write a capture-guarded relabel do-file
+d (dofile()) that re-applies labels, formats, notes, and chars after a CSV/Excel
+d round-trip through another package, with a re-ingestion receipt, plus an
+d optional infile dictionary (dictionary()).
 d
 d Requires: Stata 16.0 or newer
 d
@@ -21,7 +21,7 @@ d Authors: Eric A. Booth, Sr Researcher, Texas 2036
 d          Elizabeth Teas, Sr Research Scientist, Far Harbor, LLC
 d Support: eric.a.booth@gmail.com
 d
-d Distribution-Date: 20261221
+d Distribution-Date: 20261224
 d
 f datadictionary.ado
 f datadictionary.sthlp
