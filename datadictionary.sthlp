@@ -131,9 +131,9 @@ detectable in a stitched file (only one label set per variable survives the
 append), so the {cmd:changed} flag stays blank; use files mode over the
 original wave files to detect and flag those.{p_end}
 
-{phang}{cmd:dofile(}{it:filename}{cmd:)} writes a do-file that re-applies the
-current metadata (variable labels, value labels, display formats, storage
-types, {help notes}, and characteristics, including {cmd:char[source]}) to a
+{phang}{cmd:dofile(}{it:filename}{cmd:)} writes a do-file that re-applies each
+variable's metadata (variable label, value labels, display format, storage
+type, {help notes}, and characteristics, including {cmd:char[source]}) to a
 dataset after it has been exported to CSV/Excel and re-imported.  This is the
 portability tool: export the data with {help export_delimited:export delimited},
 {cmd:nolabel} and {cmd:quote} (so value-labeled variables are saved as their numeric
@@ -144,7 +144,8 @@ comes back, {help import_delimited:import delimited} it with
 generated file to restore all of that metadata.  Each line that refers to a
 column is guarded with {help capture}, and the file sets {cmd:varabbrev off},
 so a column the collaborator renamed or dropped is skipped instead of being
-fuzzily relabeled; a
+fuzzily relabeled.  The dataset's own label, notes, and characteristics are not
+part of the file; a
 {it:receipt} at the foot of the file reports which expected variables were not
 found and which extra columns appeared.  A {cmd:$} or a backtick in a label,
 note, or characteristic is written escaped ({cmd:\$}, {cmd:\`}), so running
@@ -356,7 +357,7 @@ edit in R, Python, or Excel:{p_end}
 {phang2}{cmd:. export delimited using staff.csv, nolabel quote replace}{p_end}
 
 {pstd}When the edited file comes back, re-import it and run the relabel do-file
-to restore every label, format, note, and characteristic; read its receipt to
+to restore each variable's labels, format, notes, and characteristics; read its receipt to
 see what did not line up:{p_end}
 
 {phang2}{cmd:. import delimited using staff.csv, varnames(1) case(preserve) bindquote(strict) clear}{p_end}
@@ -441,7 +442,7 @@ them:
 export a labeled dataset and the labels, formats, notes, and characteristics
 stay behind.  The relabel do-file is that metadata written as runnable code, so
 a dataset can leave Stata for R, Python, or a collaborator's spreadsheet and
-return with its metadata restored.  Three rules keep the round-trip working.  Export with
+return with each variable's metadata restored.  Three rules keep the round-trip working.  Export with
 {cmd:nolabel} so value-labeled variables are saved as their numeric codes, which
 the {cmd:label values} lines in the do-file reattach; exporting the text labels
 instead turns the column into a string the do-file cannot re-encode.  Export

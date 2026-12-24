@@ -34,8 +34,8 @@ restored untouched in both modes. There are no dependencies beyond
 Stata 16.0.
 
 In-memory mode also writes a **relabel do-file** (`dofile()`), the classic
-`descsave` idea, which re-applies every variable label, value label, format,
-storage type, note, and characteristic after a dataset has been round-tripped
+`descsave` idea, which re-applies each variable's label, value label, format,
+storage type, notes, and characteristics after a dataset has been round-tripped
 through CSV/Excel and another package (R, Python, a collaborator's
 spreadsheet). It is `capture`-guarded and prints a re-ingestion receipt, so a
 renamed or dropped column is skipped and reported rather than silently
@@ -70,7 +70,8 @@ datadictionary price mpg rep78 foreign if foreign == 1, excel(imports) replace
 
 * OVER TIME: three wave files -> per-wave rows + change detection; the Variables
 * sheet gains a "changed" column flagging any variable whose label or category
-* set shifted from the previous wave
+* set shifted from the previous wave (put your own file, folder, and variable
+* names in place of staff_*, waves, and wave below)
 datadictionary, files("staff_w1.dta staff_w2.dta staff_w3.dta") ///
     wavenames("2019 2021 2023")                           ///
     excel(staff_codebook) saving(staff_codebook) replace
@@ -93,7 +94,9 @@ the other outputs, and their containing folder.
 
 A CSV or Excel file contains the values but none of the labels, formats, notes, and
 characteristics Stata attaches to them. `dofile()` writes those as runnable
-code, so a dataset can leave Stata and come back with its metadata restored:
+code, so a dataset can leave Stata and come back with each variable's metadata
+restored. The dataset's own label, notes, and characteristics are not part of the
+do-file, so set those again yourself:
 
 ```stata
 * 1. document + generate the relabel do-file
@@ -107,7 +110,7 @@ export delimited using staff.csv, nolabel quote replace
 
 * 3. ...collaborator edits staff.csv in R / Python / Excel and returns it...
 
-* 4. re-import and restore every label, format, note, and characteristic
+* 4. re-import and restore each variable's labels, format, notes, and characteristics
 import delimited using staff.csv, varnames(1) case(preserve) bindquote(strict) clear
 do staff_relabel
 ```
