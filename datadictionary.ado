@@ -1539,7 +1539,8 @@ string scalar _dd_abs(string scalar f)
         }
     }
     d = pathresolve(old, d)
-    if (_chdir(d) == 0) {
+    // the last / matters: without it, _chdir() leaves out a .. at the end
+    if (_chdir(d + "/") == 0) {
         d = pwd()
         (void) _chdir(old)
     }
