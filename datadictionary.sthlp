@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.0.5  2026-12-27}{...}
+{* *! version 1.0.6  2026-12-27}{...}
 {viewerjumpto "Syntax" "datadictionary##syntax"}{...}
 {viewerjumpto "Description" "datadictionary##description"}{...}
 {viewerjumpto "Options" "datadictionary##options"}{...}
@@ -141,8 +141,8 @@ portability tool: export the data with {help export_delimited:export delimited},
 codes and text with line breaks stays in one row), hand
 it to a collaborator working in R, Python, or Excel, and when the edited file
 comes back, {help import_delimited:import delimited} it with
-{cmd:bindquote(strict)}, {cmd:encoding("utf-8")}, and {cmd:stringcols()} for the
-text columns, and {cmd:do} the
+{cmd:bindquote(strict)}, {cmd:encoding("utf-8")}, {cmd:asdouble}, and
+{cmd:stringcols()} for the text columns, and {cmd:do} the
 generated file to restore all of that metadata.  The header of the file gives
 these lines with the column numbers of your data filled in.  Each line that refers to a
 column is guarded with {help capture}, and the file sets {cmd:varabbrev off},
@@ -377,7 +377,7 @@ see what did not line up.  Add {cmd:stringcols()} when the data have text
 columns, and before the export give dates a numeric format, as the header of
 {cmd:staff_relabel.do} shows:{p_end}
 
-{phang2}{cmd:. import delimited using staff.csv, varnames(1) case(preserve) bindquote(strict) encoding("utf-8") clear}{p_end}
+{phang2}{cmd:. import delimited using staff.csv, varnames(1) case(preserve) bindquote(strict) encoding("utf-8") asdouble clear}{p_end}
 {phang2}{cmd:. do staff_relabel}{p_end}
 
 {pstd}With the optional dictionary, {help infile} reads a whitespace-delimited export in one typed
@@ -466,7 +466,8 @@ with {cmd:quote} and import with {cmd:bindquote(strict)}, or a text value that
 contains a line break (a free-text answer) comes back split across rows.  Import with
 {cmd:stringcols()} naming the text columns by number; without it a text id such
 as {cmd:007} comes back as the number 7, and no do-file can recover the zeros.
-Import with {cmd:encoding("utf-8")}, or accented letters may be misread.  Give
+Import with {cmd:encoding("utf-8")}, or accented letters may be misread, and with
+{cmd:asdouble}, or numbers with decimals are rounded to about 7 digits.  Give
 each date variable a numeric format such as {cmd:%18.0g} before the export,
 because {cmd:export delimited} writes a formatted date as text; the do-file puts
 the date format back.  And leave

@@ -114,7 +114,7 @@ export delimited using staff.csv, nolabel quote replace
 *    (the header of staff_relabel.do gives this line with stringcols() filled in
 *    when the data have text columns)
 import delimited using staff.csv, varnames(1) case(preserve) ///
-    bindquote(strict) encoding("utf-8") clear
+    bindquote(strict) encoding("utf-8") asdouble clear
 do staff_relabel
 ```
 
@@ -127,7 +127,8 @@ writes numeric codes. If you export the text labels instead, the column comes
 back as a string and the do-file cannot re-encode it. Export with `quote` and
 import with `bindquote(strict)`: without them a free-text value that contains a
 line break comes back split across extra rows. Name the text columns in
-`stringcols()`, or a text id such as `007` comes back as the number 7. Give each
+`stringcols()`, or a text id such as `007` comes back as the number 7. Import with `asdouble`, or
+numbers with decimals are rounded to about 7 digits. Give each
 date variable a numeric format before the export (`format mydate %18.0g`), because
 `export delimited` writes a formatted date as text; the do-file puts the date
 format back.
@@ -244,6 +245,7 @@ See `help datadictionary` for details on every option.
 
 ## Changes
 
+- **1.0.6** (2026-12-27): the import line in the header of the relabel do-file has `asdouble`, so numbers keep their precision. Labels, notes, and characteristics may start with an apostrophe or end in a backtick. `folder()` stops at a file name with a macro character.
 - **1.0.5** (2026-12-27): the header of the relabel do-file gives the import line with `stringcols()` for the text columns, and its receipt names a column that came back as text instead of numbers or the reverse. An output file may not be a file that the command reads.
 - **1.0.4** (2026-12-26): value-label sets are compared at full length, and `dictionary()` prints a note when a numeric variable has missing values.
 - **1.0.3** (2026-12-10): the relabel do-file and its messages fit an 80-column window.

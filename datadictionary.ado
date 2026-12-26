@@ -1,6 +1,9 @@
-*! version 1.0.5  27dec2026  Eric A. Booth and Elizabeth Teas
+*! version 1.0.6  27dec2026  Eric A. Booth and Elizabeth Teas
 *! datadictionary: enhanced, over-time-ready codebook generator
 *! (a modern descsave)
+* 1.0.6  27dec2026  relabel do-file: the import line has asdouble; labels, notes,
+*                   and characteristics may start with an apostrophe or end in
+*                   a backtick
 * 1.0.5  27dec2026  relabel do-file: its header gives the import line with
 *                   stringcols() for the text columns, and its receipt names a
 *                   column that came back as text instead of numbers or the
@@ -137,7 +140,15 @@ program define datadictionary, rclass
         }
         local fnames : dir `"`folder'"' files `"`pattern'"'
         local fnames : list sort fnames
+        * a name with a macro character would be changed when it is read back
+        mata: st_local("badn", _dd_badname(st_local("fnames")))
+        if `"`macval(badn)'"' != "" {
+            di as err "file name " `"`macval(badn)'"' " contains a macro character (" ///
+                char(36) " or " char(96) "); rename the file and run datadictionary again"
+            exit 198
+        }
         foreach f of local fnames {
+            if substr(`"`f'"', 1, 2) == "._" continue
             local ++nfiles
             local file`nfiles' `"`folder'/`f'"'
         }
@@ -493,7 +504,7 @@ program define datadictionary, rclass
 
     * ---- display ---------------------------------------------------------------------
     local overtime = (`nw' > 0)
-    di as txt _n "datadictionary 1.0.5"
+    di as txt _n "datadictionary 1.0.6"
     if `filesmode' {
         di as txt "  mode: " as res "files" as txt "    files: " as res `nfiles' ///
             as txt "    codebook rows: " as res `nvars'
@@ -543,7 +554,8 @@ program define datadictionary, rclass
         forvalues r = 1/`=_N' {
             local nm = name[`r']
             local ct = change[`r']
-            di as txt "  " %-16s wavepair[`r'] as res %-13s abbrev("`nm'", 12) ///
+            di as txt "  " %-16s wavepair[`r'] cond(strlen(wavepair[`r']) > 15, " ", "") ///
+                as res %-13s abbrev("`nm'", 12) ///
                 as txt %-26s "`ct'" _c
             if before[`r'] + after[`r'] != "" {
                 di as txt "  " abbrev(subinstr(before[`r'], char(10), " ", .), 24) " -> " ///
@@ -589,6 +601,10 @@ program define datadictionary, rclass
     * ---- excel(): multi-sheet workbook ------------------------------------------------
     if `"`excel'"' != "" {
         * Overview sheet (created first so it is the workbook's first sheet)
+        * (a workbook that could not be saved earlier leaves a file handle that
+        * -putexcel clear- keeps and that stops the next -putexcel set-)
+        capture putexcel clear
+        capture mata: rmexternal("__putexcel_open_fhandle")
         putexcel set `"`excel'"', sheet("Overview") replace open
         putexcel A1 = "datadictionary codebook", bold
         putexcel A2 = "Generated"
@@ -1074,7 +1090,7 @@ program define _dd_dofile
 
     tempname fh
     quietly file open `fh' using `"`dofile'"', write text replace
-    file write `fh' `"*! Relabel do-file written by datadictionary 1.0.5"' _n
+    file write `fh' `"*! Relabel do-file written by datadictionary 1.0.6"' _n
     file write `fh' `"*! Source: `srcname'"' _n
     file write `fh' `"*! Generated: `c(current_date)' `c(current_time)'"' _n
     file write `fh' `"*!"' _n
@@ -1087,7 +1103,7 @@ program define _dd_dofile
     file write `fh' `"*!     * ...collaborator edits share.csv in R/Python/Excel and returns it..."' _n
     file write `fh' `"*!     import delimited using "share.csv", varnames(1) case(preserve) ///"' _n
     if "`strs'" != "" _dd_wrap, fh(`fh') lead("*!         stringcols(") text(`cols') tail(") ///")
-    file write `fh' `"*!         bindquote(strict) encoding("utf-8") clear"' _n
+    file write `fh' `"*!         bindquote(strict) encoding("utf-8") asdouble clear"' _n
     file write `fh' `"*!     do `base'"' _n
     file write `fh' `"*! Export with -nolabel-, which saves value-labeled variables as numeric"' _n
     file write `fh' `"*! codes; this file reattaches the code-to-label mappings.  Every command"' _n
@@ -1138,7 +1154,9 @@ program define _dd_dofile
         local fm : format `v'
         local vl : variable label `v'
         local ll : value label `v'
-        if "`norecast'" == "" file write `fh' `"capture recast `ty' `v'"' _n
+        * the import reads decimals as double; a float column goes back to float
+        local fc = cond("`ty'" == "float", ", force", "")
+        if "`norecast'" == "" file write `fh' `"capture recast `ty' `v'`fc'"' _n
         if `: length local vl' > 0 {
             mata: st_local("m", strofreal(_dd_hard(st_local("vl"))))
             if `m' mata: st_local("L", "capture mata: st_varlabel(" + char(34) + "`v'" + char(34) + ", " + _dd_lit(st_local("vl")) + ")")
@@ -1398,6 +1416,24 @@ end
 * ---------------------------------------------------------------------------
 version 16.0
 mata:
+
+// first file name in a dir list that macro expansion would change
+string scalar _dd_badname(string scalar list)
+{
+    string rowvector w
+    string scalar    b
+    real scalar      j
+
+    w = tokens(list)
+    for (j = 1; j <= cols(w); j++) {
+        b = w[j]
+        if (substr(b, 1, 2) == char(96) + char(34)) b = substr(b, 3, strlen(b) - 4)
+        else if (substr(b, 1, 1) == char(34))       b = substr(b, 2, strlen(b) - 2)
+        if (substr(b, 1, 2) == "._") continue
+        if (strpos(b, char(96)) | regexm(b, "[$][A-Za-z_{]")) return(b)
+    }
+    return("")
+}
 string scalar _dd_esc(string scalar s)
 {
     s = subinstr(s, char(96), char(92) + char(96))
@@ -1409,7 +1445,8 @@ real scalar _dd_hard(string scalar s)
 {
     return(strpos(s, char(34) + char(39)) > 0 | strpos(s, char(96) + char(34)) > 0 |
         strpos(s, char(92) + char(36)) > 0 | strpos(s, char(92) + char(96)) > 0 |
-        strpos(s, char(10)) > 0 | strpos(s, char(13)) > 0)
+        strpos(s, char(10)) > 0 | strpos(s, char(13)) > 0 |
+        substr(s, -1, 1) == char(96) | substr(s, 1, 1) == char(39))
 }
 
 // s as a Mata string expression that a do-file can contain on one line
