@@ -1,6 +1,8 @@
-*! version 1.0.3  10dec2026  Eric A. Booth and Elizabeth Teas
+*! version 1.0.4  26dec2026  Eric A. Booth and Elizabeth Teas
 *! datadictionary: enhanced, over-time-ready codebook generator
 *! (a modern descsave)
+* 1.0.4  26dec2026  value-label sets are compared at full length; dictionary()
+*                   prints a note when a numeric variable has missing values
 * 1.0.3  10dec2026  relabel do-file and its messages fit 80 columns
 * 1.0.2  09nov2026  srctag column reads char varname[source]; round-trip recipe
 *                   keeps text with line breaks; open links accept ~ and \ paths
@@ -331,7 +333,8 @@ program define datadictionary, rclass
             quietly by wavenum lname: gen strL _s = _p if _n == 1
             quietly by wavenum lname: replace _s = _s[_n - 1] + " | " + _p if _n > 1
             quietly by wavenum lname: keep if _n == _N
-            quietly gen str2000 vsig = substr(_s, 1, 2000)
+            * the whole set is compared; the Changes sheet shows a part of it
+            quietly gen strL vsig = _s
             keep wavenum lname vsig
             rename lname vallab
             quietly save `"`SIG'"'
@@ -391,6 +394,7 @@ program define datadictionary, rclass
                     local sb = vsig0[`r']
                     local sa = vsig[`r']
                     if `"`lb'"' != `"`la'"' | `"`macval(sb)'"' != `"`macval(sa)'"' {
+                        mata: _dd_window("sb", "sa")
                         local btxt = cond(`"`lb'"' == "", "(none)", `"`lb': `macval(sb)'"')
                         local atxt = cond(`"`la'"' == "", "(none)", `"`la': `macval(sa)'"')
                         local btxt = substr(`"`macval(btxt)'"', 1, 2000)
@@ -448,7 +452,7 @@ program define datadictionary, rclass
 
     * ---- display ---------------------------------------------------------------------
     local overtime = (`nw' > 0)
-    di as txt _n "datadictionary 1.0.3"
+    di as txt _n "datadictionary 1.0.4"
     if `filesmode' {
         di as txt "  mode: " as res "files" as txt "    files: " as res `nfiles' ///
             as txt "    codebook rows: " as res `nvars'
@@ -1001,7 +1005,7 @@ program define _dd_dofile
 
     tempname fh
     file open `fh' using `"`dofile'"', write text replace
-    file write `fh' `"*! Relabel do-file written by datadictionary 1.0.3"' _n
+    file write `fh' `"*! Relabel do-file written by datadictionary 1.0.4"' _n
     file write `fh' `"*! Source: `srcname'"' _n
     file write `fh' `"*! Generated: `c(current_date)' `c(current_time)'"' _n
     file write `fh' `"*!"' _n
@@ -1207,6 +1211,8 @@ program define _dd_dict
     file write `fh' `"    * (numeric codes for labeled variables, strings quoted, tab separators)."' _n
     file write `fh' `"    * The header row is skipped by _first(2).  Read it back with:"' _n
     file write `fh' `"    *     infile using "`dictionary'", clear"' _n
+    file write `fh' `"    * Use it only when no number is missing: -infile- skips an empty field, and"' _n
+    file write `fh' `"    * the later values in that row then move one column to the left."' _n
     file write `fh' `"    * For a general comma-delimited CSV use import delimited + the do-file."' _n
     foreach v of local vars {
         local ty : type `v'
@@ -1221,6 +1227,18 @@ program define _dd_dict
     }
     file write `fh' `"}"' _n
     file close `fh'
+    * free-format -infile- skips an empty field, so a missing number shifts a row
+    local missn ""
+    foreach v of local vars {
+        capture confirm numeric variable `v'
+        if _rc continue
+        quietly count if missing(`v')
+        if r(N) > 0 local missn `missn' `v'
+    }
+    if "`missn'" != "" {
+        display as txt "note: these numeric variables have missing values: " as res "`missn'"
+        display as txt "      infile would misplace the values in those rows; use a CSV file and dofile()"
+    }
 end
 
 
@@ -1235,6 +1253,37 @@ string scalar _dd_esc(string scalar s)
 {
     s = subinstr(s, char(96), char(92) + char(96))
     return(subinstr(s, char(36), char(92) + char(36)))
+}
+
+// two label sets that share their first 1,800 characters are shown from just
+// before the first difference, so the changed part fits in the Changes sheet
+void _dd_window(string scalar lb, string scalar la)
+{
+    string scalar b, a
+    real scalar   p, n, step
+
+    b = st_local(lb)
+    a = st_local(la)
+    if (substr(b, 1, 1800) != substr(a, 1, 1800)) return
+    if (b == a) return
+    n = min((strlen(b), strlen(a)))
+    p = 1800
+    for (step = 4096; step >= 1; step = step / 2) {
+        while (p + step <= n & substr(b, p + 1, step) == substr(a, p + 1, step)) p = p + step
+    }
+    p = p - 60
+    // start on a whole UTF-8 character
+    while (p > 1 & ((p <= strlen(b) & _dd_cont(b, p)) | (p <= strlen(a) & _dd_cont(a, p)))) p--
+    st_local(lb, "... " + substr(b, p, .))
+    st_local(la, "... " + substr(a, p, .))
+}
+
+// 1 when byte p of s continues a multi-byte character
+real scalar _dd_cont(string scalar s, real scalar p)
+{
+    real scalar c
+    c = ascii(substr(s, p, 1))
+    return(c >= 128 & c < 192)
 }
 
 // load value label lname into locals __dd_nv, __dd_v#, __dd_t# (text cut

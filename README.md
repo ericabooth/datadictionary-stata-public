@@ -136,6 +136,12 @@ export delimited using staff.txt, delimiter(tab) nolabel quote replace
 infile using staff.dct, clear
 ```
 
+Use this route only when no number is missing. `export delimited` writes a missing
+number as an empty field, `infile` skips it, and the later values in that row move
+one column to the left without an error. `datadictionary` prints a note that names
+the numeric variables with missing values. For those data, use the CSV file and the
+`dofile()` steps above.
+
 The Excel workbook contains an `Overview` sheet (sources, N and variable
 count per wave, generation date, notes count); a `Variables` sheet, **the
 codebook**, giving one row per variable (per variable-wave over time) with
@@ -211,9 +217,9 @@ See `help datadictionary` for details on every option.
 
 - Change detection compares consecutive waves; a variable that skips a wave
   is counted as dropped and then added.
-- Value-label text longer than 2,000 characters is truncated in the
-  `ValueLabels` sheet and in the change-detection signatures; truncation is
-  identical in every wave, so detection is unaffected.
+- Each value label is cut at 2,000 characters in the `ValueLabels` sheet. When two
+  long label sets start alike, the `Changes` sheet shows the text from just before
+  the first difference.
 - Example values and top categories are truncated to 2,000 characters per
   cell.
 - A dataset with variables but 0 observations (an empty template) is refused
@@ -228,6 +234,7 @@ See `help datadictionary` for details on every option.
 
 ## Changes
 
+- **1.0.4** (2026-12-26): value-label sets are compared at full length, and `dictionary()` prints a note when a numeric variable has missing values.
 - **1.0.3** (2026-12-10): the relabel do-file and its messages fit an 80-column window.
 - **1.0.2** (2026-11-09): the `srctag` column shows the `source` tag that `srctag` and `combineall` write. The round-trip recipe keeps text with line breaks. The clickable open links accept `~` and Windows paths.
 - **1.0.1** (2026-11-09): `$` and backticks in labels, notes, characteristics, and string values are kept as typed on screen, in the workbook, and in the relabel do-file.

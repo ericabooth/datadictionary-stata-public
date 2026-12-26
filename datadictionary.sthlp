@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.0.3  2026-12-10}{...}
+{* *! version 1.0.4  2026-12-26}{...}
 {viewerjumpto "Syntax" "datadictionary##syntax"}{...}
 {viewerjumpto "Description" "datadictionary##description"}{...}
 {viewerjumpto "Options" "datadictionary##options"}{...}
@@ -162,8 +162,11 @@ free-format {help infile} is {it:whitespace}- (not comma-) delimited, and a
 dictionary records storage type and variable label only (no value labels,
 notes, or chars).  Prepare the data file with {cmd:export delimited},
 {cmd:delimiter(tab)} {cmd:nolabel} {cmd:quote} and read it back with
-{cmd:infile using} {it:filename}.  For a general comma-delimited CSV round-trip
-use {cmd:dofile()} instead.  {cmd:.dct} is appended when no extension is given.
+{cmd:infile using} {it:filename}.  Use this route only when no number is
+missing: {help infile} skips an empty field, and the later values in that row
+move one column to the left without an error.  {cmd:datadictionary} prints a note
+that names the numeric variables with missing values.  For those data, and for a
+general comma-delimited CSV round-trip, use {cmd:dofile()} instead.  {cmd:.dct} is appended when no extension is given.
 In-memory mode only.{p_end}
 
 {phang}{cmd:norecast} drops the {cmd:recast} lines from the {cmd:dofile()}
@@ -290,9 +293,9 @@ detect this and leaves {cmd:changed} blank; use files mode over the original
 wave files to populate it.{p_end}
 
 {pstd}Header rows are written in bold via {help putexcel}.  Value-label text is
-written at full length in the {cmd:ValueLabels} sheet up to 2,000 characters;
-text beyond that is cut at 2,000 in the sheet and in the change-detection
-signatures alike, so change detection is unaffected.{p_end}
+written in the {cmd:ValueLabels} sheet up to 2,000 characters per label.  Change
+detection compares whole label sets.  When two long sets start alike, the
+{cmd:Changes} sheet shows the text from just before the first difference.{p_end}
 
 
 {marker results}{...}
@@ -364,7 +367,8 @@ see what did not line up:{p_end}
 {phang2}{cmd:. do staff_relabel}{p_end}
 
 {pstd}With the optional dictionary, {help infile} reads a whitespace-delimited export in one typed
-step (storage type and variable label only):{p_end}
+step (storage type and variable label only).  The data must have no missing
+numbers:{p_end}
 
 {phang2}{cmd:. export delimited using staff.txt, delimiter(tab) nolabel quote replace}{p_end}
 {phang2}{cmd:. infile using staff.dct, clear}{p_end}
@@ -392,9 +396,7 @@ original wave files, before or alongside stitching, to keep that history.
 {bf:Text is kept verbatim.}  Labels, value-label text, notes,
 characteristics, string example values, and string wave values that contain
 {cmd:$} or a backtick appear unchanged on screen, in {cmd:saving()}, in the
-workbook, and in {cmd:dofile()}.  (Version 1.0.0 expanded {cmd:$}{it:name} as
-a global, usually to nothing, and stopped with error 132 on a backtick in a
-string value.)  Stata's own {cmd:notes} listing still expands a {cmd:$} in a
+workbook, and in {cmd:dofile()}.  Stata's own {cmd:notes} listing still expands a {cmd:$} in a
 note when it displays it; the stored note is intact.
 
 {pstd}

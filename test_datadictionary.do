@@ -774,6 +774,31 @@ if "`c(os)'" != "Windows" & `"`hm'"' != "" {
 discard
 
 * ---------------------------------------------------------------------------
+* 4z. v1.0.4: a change late in a long label set is found; dictionary() warns
+* ---------------------------------------------------------------------------
+clear
+set obs 200
+gen int code = _n
+forvalues i = 1/200 {
+    label define longset `i' "category number `i' of the list", add
+}
+label values code longset
+save "$ddtmp/long_2020.dta", replace
+label define longset 200 "category 200 reworded", modify
+save "$ddtmp/long_2021.dta", replace
+datadictionary, files("$ddtmp/long_2020.dta" "$ddtmp/long_2021.dta")
+assert r(nchanges) == 1
+datadictionary, files("$ddtmp/long_2020.dta" "$ddtmp/long_2021.dta") excel("$ddtmp/longset") replace
+import excel using "$ddtmp/longset.xlsx", sheet("Changes") firstrow clear
+assert _N == 1 & strpos(before[1], "category number 200") & strpos(after[1], "category 200 reworded")
+sysuse auto, clear
+log using "$ddtmp/dictnote.log", text replace name(ddnote)
+datadictionary, dictionary("$ddtmp/autodct") replace
+log close ddnote
+mata: st_local("hit", strofreal(any(strpos(cat("$ddtmp/dictnote.log"), "numeric variables have missing values: rep78"))))
+assert `hit' == 1
+
+* ---------------------------------------------------------------------------
 * 5. Summary block: the key numbers for the book's worked example
 * ---------------------------------------------------------------------------
 di as res _n "==================== DATADICT TEST SUMMARY ===================="
