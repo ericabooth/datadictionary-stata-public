@@ -1,19 +1,15 @@
 v 3
-d datadictionary: enhanced, over-time-ready codebook generator for multi-wave data
+d datadictionary: generate an enhanced, over-time-ready codebook for multi-wave data
 d
-d A modern descsave. datadictionary builds an Excel codebook that puts each
-d variable's statistics, % missing, distinct count, common values, labels, and
-d notes side by side (one row per variable, or per variable-wave over time),
-d including the char[source] provenance stamp written by srctag and combineall.
-d Results go to the screen, a machine-readable .dta, and a multi-sheet workbook,
-d with clickable links to open them. For a study run in waves, files() /
-d folder() stack a per-wave row per variable and add a "changed" column flagging
-d any variable whose label or category set shifted since the previous wave (only
-d detectable from the original wave files, since stitching destroys per-wave
-d value labels). In-memory mode can also write a capture-guarded relabel do-file
-d (dofile()) that re-applies labels, formats, notes, and chars after a CSV/Excel
-d round-trip through another package, with a re-ingestion receipt, plus an
-d optional infile dictionary (dictionary()).
+d datadictionary writes a codebook with one row per variable: statistics,
+d percent missing, distinct values, common values, labels, notes, and any
+d source tag written by srctag or combineall. The results go to the
+d screen, a .dta file, and an Excel workbook. For a study with several
+d waves, files() or folder() adds a row per variable and wave and marks
+d the variables whose label or categories changed since the previous wave.
+d For the data in memory, dofile() writes a do-file that restores labels,
+d formats, notes, and characteristics after a round trip through CSV or
+d Excel, and dictionary() writes an infile dictionary.
 d
 d Requires: Stata 16.0 or newer
 d
