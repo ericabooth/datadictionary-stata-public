@@ -1,5 +1,5 @@
 v 3
-d datadictionary: generate an enhanced, over-time-ready codebook for multi-wave data
+d datadictionary: write a codebook for a dataset or for the waves of a study
 d
 d datadictionary writes a codebook with one row per variable: statistics,
 d percent missing, distinct values, common values, labels, notes, and any
