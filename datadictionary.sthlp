@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.0.4  2026-12-26}{...}
+{* *! version 1.0.5  2026-12-27}{...}
 {viewerjumpto "Syntax" "datadictionary##syntax"}{...}
 {viewerjumpto "Description" "datadictionary##description"}{...}
 {viewerjumpto "Options" "datadictionary##options"}{...}
@@ -124,7 +124,8 @@ identifier itself is not documented: it is read to split the file into waves and
 then excluded from the codebook rows, so a 12-variable stitched file with a wave
 identifier among those 12 yields 11 rows per wave, none of them named for the
 wave variable.  A variable
-all-missing within a wave shows 100% missing that wave; in a stitched file a
+all-missing within a wave shows 100% missing that wave.  Observations whose
+wave is missing are left out, and a line in the display counts them.  In a stitched file a
 variable not fielded that wave and one fielded but never answered both look
 all-missing and cannot be told apart.  Label and category changes are not
 detectable in a stitched file (only one label set per variable survives the
@@ -140,14 +141,17 @@ portability tool: export the data with {help export_delimited:export delimited},
 codes and text with line breaks stays in one row), hand
 it to a collaborator working in R, Python, or Excel, and when the edited file
 comes back, {help import_delimited:import delimited} it with
-{cmd:bindquote(strict)} and {cmd:do} the
-generated file to restore all of that metadata.  Each line that refers to a
+{cmd:bindquote(strict)}, {cmd:encoding("utf-8")}, and {cmd:stringcols()} for the
+text columns, and {cmd:do} the
+generated file to restore all of that metadata.  The header of the file gives
+these lines with the column numbers of your data filled in.  Each line that refers to a
 column is guarded with {help capture}, and the file sets {cmd:varabbrev off},
 so a column the collaborator renamed or dropped is skipped instead of being
 fuzzily relabeled.  The dataset's own label, notes, and characteristics are not
 part of the file; a
 {it:receipt} at the foot of the file reports which expected variables were not
-found and which extra columns appeared.  A {cmd:$} or a backtick in a label,
+found, which extra columns appeared, and which columns came back as text
+instead of numbers or as numbers instead of text.  A {cmd:$} or a backtick in a label,
 note, or characteristic is written escaped ({cmd:\$}, {cmd:\`}), so running
 the file restores the text exactly instead of expanding it as a macro; notes
 are restored through their {cmd:note}{it:#} characteristics rather than the
@@ -165,7 +169,9 @@ notes, or chars).  Prepare the data file with {cmd:export delimited},
 {cmd:infile using} {it:filename}.  Use this route only when no number is
 missing: {help infile} skips an empty field, and the later values in that row
 move one column to the left without an error.  {cmd:datadictionary} prints a note
-that names the numeric variables with missing values.  For those data, and for a
+that names the numeric variables with missing values, and another that names the
+date variables, which need a numeric format before the export.  For data with
+missing numbers, and for a
 general comma-delimited CSV round-trip, use {cmd:dofile()} instead.  {cmd:.dct} is appended when no extension is given.
 In-memory mode only.{p_end}
 
@@ -233,7 +239,9 @@ mode.{p_end}
 
 {phang}{cmd:replace} permits overwriting; without it an existing
 {cmd:excel()}, {cmd:saving()}, {cmd:dofile()}, or {cmd:dictionary()} file
-stops the command with error 602.{p_end}
+stops the command with error 602.  An output file may not be a file that the
+command reads: the dataset in memory, a wave file, or the {cmd:flow()} journal.
+That stops the command with error 198, with or without {cmd:replace}.{p_end}
 
 {phang}{cmd:examples(}{it:#}{cmd:)} sets how many distinct example values are
 reported for string variables (comma-separated, in sorted order); the default
@@ -262,7 +270,10 @@ codebook table (grouped by wave in over-time modes) and, in files mode, the
 list of detected changes.  When any output file is written, clickable links to
 open each file and its containing folder are printed at the end.  Clicking one
 asks your operating system to open that path with whatever application it
-normally uses, the same as double-clicking the file in Finder or Explorer.
+normally uses, the same as double-clicking the file in Finder or Explorer.  The
+links read global macros whose names start with {cmd:DD_}.  {cmd:excel()} uses
+{help putexcel} and clears its settings, so run {cmd:putexcel set} again
+afterwards for a workbook of your own.
 {cmd:excel(}{it:filename}{cmd:)} writes:{p_end}
 
 {p2colset 8 26 28 2}{...}
@@ -271,7 +282,7 @@ normally uses, the same as double-clicking the file in Finder or Explorer.
 in over-time modes), with statistics, {bf:% missing}, distinct count, common
 values, labels, and notes side by side.  Over-time modes add a {cmd:wave}
 column and a {cmd:changed} flag (see below){p_end}
-{p2col :{cmd:ValueLabels}}label name, value, label text; per wave in over-time modes{p_end}
+{p2col :{cmd:ValueLabels}}label name, value, label text; per wave in over-time modes.  The value cell is empty for an extended missing value ({cmd:.a}, {cmd:.b}, ...){p_end}
 {p2col :{cmd:Changes}}files mode only; one row per detected change: wave-pair, variable, change type, before, after{p_end}
 {p2colreset}{...}
 
@@ -328,7 +339,8 @@ usual):{p_end}
 
 {phang2}{cmd:. datadictionary price mpg rep78 foreign if foreign == 1, excel(imports) replace}{p_end}
 
-{pstd}Over time: document three wave files and flag what changed across waves:{p_end}
+{pstd}Over time: document three wave files of your own and flag what changed
+across waves:{p_end}
 
 {phang2}{cmd:. datadictionary, files("staff_w1.dta staff_w2.dta staff_w3.dta") wavenames("2019 2021 2023") excel(staff_codebook) saving(staff_codebook) replace}{p_end}
 
@@ -361,9 +373,11 @@ edit in R, Python, or Excel:{p_end}
 
 {pstd}When the edited file comes back, re-import it and run the relabel do-file
 to restore each variable's labels, format, notes, and characteristics; read its receipt to
-see what did not line up:{p_end}
+see what did not line up.  Add {cmd:stringcols()} when the data have text
+columns, and before the export give dates a numeric format, as the header of
+{cmd:staff_relabel.do} shows:{p_end}
 
-{phang2}{cmd:. import delimited using staff.csv, varnames(1) case(preserve) bindquote(strict) clear}{p_end}
+{phang2}{cmd:. import delimited using staff.csv, varnames(1) case(preserve) bindquote(strict) encoding("utf-8") clear}{p_end}
 {phang2}{cmd:. do staff_relabel}{p_end}
 
 {pstd}With the optional dictionary, {help infile} reads a whitespace-delimited export in one typed
@@ -444,12 +458,18 @@ them:
 export a labeled dataset and the labels, formats, notes, and characteristics
 stay behind.  The relabel do-file is that metadata written as runnable code, so
 a dataset can leave Stata for R, Python, or a collaborator's spreadsheet and
-return with each variable's metadata restored.  Three rules keep the round-trip working.  Export with
+return with each variable's metadata restored if you follow these rules.  Export with
 {cmd:nolabel} so value-labeled variables are saved as their numeric codes, which
 the {cmd:label values} lines in the do-file reattach; exporting the text labels
 instead turns the column into a string the do-file cannot re-encode.  Export
 with {cmd:quote} and import with {cmd:bindquote(strict)}, or a text value that
-contains a line break (a free-text answer) comes back split across rows.  And leave
+contains a line break (a free-text answer) comes back split across rows.  Import with
+{cmd:stringcols()} naming the text columns by number; without it a text id such
+as {cmd:007} comes back as the number 7, and no do-file can recover the zeros.
+Import with {cmd:encoding("utf-8")}, or accented letters may be misread.  Give
+each date variable a numeric format such as {cmd:%18.0g} before the export,
+because {cmd:export delimited} writes a formatted date as text; the do-file puts
+the date format back.  And leave
 the {help capture} prefixes in place: they turn a renamed or dropped column
 into a skipped line and a receipt entry instead of a failed run, so the do-file
 still works after a collaborator reorganizes the file.

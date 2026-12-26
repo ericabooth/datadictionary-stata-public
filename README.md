@@ -8,8 +8,8 @@ variable that puts the statistics, **% missing**, distinct count, common
 values, variable and value labels, and stored `notes` side by side in a
 `Variables` worksheet. On one screen you see each variable's type, how complete
 it is, what its codes mean, and what values are common in it. Assembling that by
-hand means running `describe`, `summarize`, `codebook`, and `tab` and holding the
-four outputs in your head at once. Everything goes to the screen, to a
+hand means running `describe`, `summarize`, `codebook`, and `tab` and comparing
+the outputs. Everything goes to the screen, to a
 machine-readable `.dta`, and to the Excel workbook, including the
 `char varname[source]` provenance stamp written by the companion `srctag` and
 `combineall` tools (shown in the `srctag` column).
@@ -111,18 +111,26 @@ export delimited using staff.csv, nolabel quote replace
 * 3. ...collaborator edits staff.csv in R / Python / Excel and returns it...
 
 * 4. re-import and restore each variable's labels, format, notes, and characteristics
-import delimited using staff.csv, varnames(1) case(preserve) bindquote(strict) clear
+*    (the header of staff_relabel.do gives this line with stringcols() filled in
+*    when the data have text columns)
+import delimited using staff.csv, varnames(1) case(preserve) ///
+    bindquote(strict) encoding("utf-8") clear
 do staff_relabel
 ```
 
 The generated do-file sets `varabbrev off`, and each line that refers to a column is
 guarded with `capture`, so a column the collaborator renamed or dropped is **skipped, not
 fuzzily relabeled**, and a *receipt* at the foot lists which expected variables
-went missing and which extra columns appeared. Export with `nolabel`, which
+went missing, which extra columns appeared, and which columns came back as text
+instead of numbers or the reverse. Export with `nolabel`, which
 writes numeric codes. If you export the text labels instead, the column comes
 back as a string and the do-file cannot re-encode it. Export with `quote` and
 import with `bindquote(strict)`: without them a free-text value that contains a
-line break comes back split across extra rows.
+line break comes back split across extra rows. Name the text columns in
+`stringcols()`, or a text id such as `007` comes back as the number 7. Give each
+date variable a numeric format before the export (`format mydate %18.0g`), because
+`export delimited` writes a formatted date as text; the do-file puts the date
+format back.
 
 The optional `dictionary()` writes a legacy free-format `infile` dictionary
 (`.dct`) that `infile` uses to read a **whitespace-delimited** export in one typed step. A
@@ -227,6 +235,8 @@ See `help datadictionary` for details on every option.
 - `dofile()` reattaches value labels only when the data was exported with
   `nolabel` (numeric codes); a column exported as its text labels comes back
   as a string it cannot re-encode.
+- The value cell in the `ValueLabels` sheet is empty for an extended missing value
+  (`.a`, `.b`).
 - `dictionary()` produces a free-format `infile` dictionary, which is
   whitespace-delimited and records storage type and variable label only; for a
   general comma-delimited CSV round-trip with labels, notes, and chars, use
@@ -234,6 +244,7 @@ See `help datadictionary` for details on every option.
 
 ## Changes
 
+- **1.0.5** (2026-12-27): the header of the relabel do-file gives the import line with `stringcols()` for the text columns, and its receipt names a column that came back as text instead of numbers or the reverse. An output file may not be a file that the command reads.
 - **1.0.4** (2026-12-26): value-label sets are compared at full length, and `dictionary()` prints a note when a numeric variable has missing values.
 - **1.0.3** (2026-12-10): the relabel do-file and its messages fit an 80-column window.
 - **1.0.2** (2026-11-09): the `srctag` column shows the `source` tag that `srctag` and `combineall` write. The round-trip recipe keeps text with line breaks. The clickable open links accept `~` and Windows paths.

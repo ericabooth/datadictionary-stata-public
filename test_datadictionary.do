@@ -1,5 +1,5 @@
 * ===========================================================================
-* test_datadictionary.do -- test battery for datadictionary v1.0.3
+* test_datadictionary.do -- test battery for datadictionary
 * Run in batch:
 *     stata-mp -b do test_datadictionary.do ["/path/to/pkg" ["/out/dir"]]
 *   arg 1: folder holding datadictionary.ado (default: the working directory

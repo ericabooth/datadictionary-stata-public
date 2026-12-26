@@ -1,6 +1,10 @@
-*! version 1.0.4  26dec2026  Eric A. Booth and Elizabeth Teas
+*! version 1.0.5  27dec2026  Eric A. Booth and Elizabeth Teas
 *! datadictionary: enhanced, over-time-ready codebook generator
 *! (a modern descsave)
+* 1.0.5  27dec2026  relabel do-file: its header gives the import line with
+*                   stringcols() for the text columns, and its receipt names a
+*                   column that came back as text instead of numbers or the
+*                   reverse; an output file may not be an input file
 * 1.0.4  26dec2026  value-label sets are compared at full length; dictionary()
 *                   prints a note when a numeric variable has missing values
 * 1.0.3  10dec2026  relabel do-file and its messages fit 80 columns
@@ -69,42 +73,50 @@ program define datadictionary, rclass
     * ---- output file names, checked before any work ---------------------------
     if `"`excel'"' != "" {
         if lower(substr(`"`excel'"', -5, .)) != ".xlsx" local excel `"`excel'.xlsx"'
-        if "`replace'" == "" {
-            capture confirm new file `"`excel'"'
-            if _rc {
-                di as err `"excel file `excel' already exists; specify the replace option"'
-                exit 602
-            }
+        capture confirm new file `"`excel'"'
+        if _rc & _rc != 602 {
+            di as err `"cannot write excel file `excel'; check that its folder exists"'
+            exit _rc
+        }
+        if _rc & "`replace'" == "" {
+            di as err `"excel file `excel' already exists; specify the replace option"'
+            exit 602
         }
     }
     if `"`saving'"' != "" {
         if lower(substr(`"`saving'"', -4, .)) != ".dta" local saving `"`saving'.dta"'
-        if "`replace'" == "" {
-            capture confirm new file `"`saving'"'
-            if _rc {
-                di as err `"saving file `saving' already exists; specify the replace option"'
-                exit 602
-            }
+        capture confirm new file `"`saving'"'
+        if _rc & _rc != 602 {
+            di as err `"cannot write saving file `saving'; check that its folder exists"'
+            exit _rc
+        }
+        if _rc & "`replace'" == "" {
+            di as err `"saving file `saving' already exists; specify the replace option"'
+            exit 602
         }
     }
     if `"`dofile'"' != "" {
         if lower(substr(`"`dofile'"', -3, .)) != ".do" local dofile `"`dofile'.do"'
-        if "`replace'" == "" {
-            capture confirm new file `"`dofile'"'
-            if _rc {
-                di as err `"dofile `dofile' already exists; specify the replace option"'
-                exit 602
-            }
+        capture confirm new file `"`dofile'"'
+        if _rc & _rc != 602 {
+            di as err `"cannot write dofile `dofile'; check that its folder exists"'
+            exit _rc
+        }
+        if _rc & "`replace'" == "" {
+            di as err `"dofile `dofile' already exists; specify the replace option"'
+            exit 602
         }
     }
     if `"`dictionary'"' != "" {
         if lower(substr(`"`dictionary'"', -4, .)) != ".dct" local dictionary `"`dictionary'.dct"'
-        if "`replace'" == "" {
-            capture confirm new file `"`dictionary'"'
-            if _rc {
-                di as err `"dictionary `dictionary' already exists; specify the replace option"'
-                exit 602
-            }
+        capture confirm new file `"`dictionary'"'
+        if _rc & _rc != 602 {
+            di as err `"cannot write dictionary `dictionary'; check that its folder exists"'
+            exit _rc
+        }
+        if _rc & "`replace'" == "" {
+            di as err `"dictionary `dictionary' already exists; specify the replace option"'
+            exit 602
         }
     }
 
@@ -173,6 +185,33 @@ program define datadictionary, rclass
         local nw = `nfiles'
     }
 
+    * ---- an output file may not be one of the files being documented ----------
+    local nin 0
+    if `filesmode' {
+        forvalues i = 1/`nfiles' {
+            local ++nin
+            local in`nin' `"`file`i''"'
+        }
+    }
+    else if `"`c(filename)'"' != "" {
+        local ++nin
+        local in`nin' `"`c(filename)'"'
+    }
+    if `"`flow'"' != "" {
+        local ++nin
+        local in`nin' `"`flow'"'
+    }
+    foreach o in excel saving dofile dictionary {
+        if `"``o''"' == "" continue
+        forvalues i = 1/`nin' {
+            mata: st_local("clash", strofreal(_dd_same(st_local("`o'"), st_local("in`i'"))))
+            if `clash' {
+                di as err `"`o'(): ``o'' is a file that this command reads; choose another name"'
+                exit 198
+            }
+        }
+    }
+
     * ---- in-memory mode: sample selection ---------------------------------------
     if !`filesmode' {
         if "`varlist'" == "" {
@@ -197,17 +236,17 @@ program define datadictionary, rclass
 
     * ---- everything below runs on scratch copies; the caller's data are
     * ---- restored automatically when the program exits --------------------------
-    capture preserve
+    preserve
     local srcname = cond(`"`c(filename)'"' == "", "data in memory", `"`c(filename)'"')
 
-    tempname MH VH CH FF
+    tempname MH VH CH FF WV BT AT
     tempfile MAIN VLAB CHG SIG CHGF
-    postfile `MH' int wavenum str80 wave str32 name str12 type str49 format ///
-        str80 varlab str32 vallab double n double pctmiss double distinct   ///
+    postfile `MH' int wavenum str80 wave str128 name str12 type str49 format ///
+        str320 varlab str128 vallab double n double pctmiss double distinct   ///
         double mean double sd double min double p50 double max              ///
         str2000 examples str2000 notes str2000 srctag str2000 chars         ///
         using `"`MAIN'"'
-    postfile `VH' int wavenum str32 lname double value str2000 label using `"`VLAB'"'
+    postfile `VH' int wavenum str128 lname double value str2000 label using `"`VLAB'"'
 
     local totnotes 0
     local lbls ""
@@ -217,7 +256,8 @@ program define datadictionary, rclass
         forvalues i = 1/`nfiles' {
             quietly use `"`file`i''"', clear
             local N`i' = _N
-            _dd_rows, mh(`MH') wavenum(`i') wave(`"`macval(wn`i')'"')  ///
+            mata: st_strscalar("`WV'", _dd_cut(st_local("wn`i'"), 80))
+            _dd_rows, mh(`MH') wavenum(`i') wave(`WV')  ///
                 examples(`examples') top(`top') `nochars' `nonotes'
             local k`i' = r(k)
             local totnotes = `totnotes' + r(nnotes)
@@ -249,7 +289,7 @@ program define datadictionary, rclass
 
         if "`wave'" == "" {
             * ---- cross-sectional: one codebook row per variable ----
-            _dd_rows, mh(`MH') wavenum(0) wave("") vars(`varlist') ///
+            _dd_rows, mh(`MH') wavenum(0) vars(`varlist') ///
                 examples(`examples') top(`top') `nochars' `nonotes'
             local totnotes = r(nnotes)
             local lbls `"`r(lblnames)'"'
@@ -274,7 +314,12 @@ program define datadictionary, rclass
             tempvar wg wrow
             quietly egen long `wg' = group(`wave')
             quietly summarize `wg', meanonly
+            local nomiss = _N - r(N)
             local nw = cond(r(N) > 0, r(max), 0)
+            if `nw' == 0 {
+                di as err "wave(`wave') is missing in every selected observation"
+                exit 2000
+            }
             quietly gen long `wrow' = _n
             forvalues w = 1/`nw' {
                 quietly summarize `wrow' if `wg' == `w', meanonly
@@ -297,7 +342,8 @@ program define datadictionary, rclass
                 quietly keep if `wg' == `w'
                 local N`w' = _N
                 quietly keep `gvars'
-                _dd_rows, mh(`MH') wavenum(`w') wave(`"`macval(wn`w')'"') vars(`gvars') ///
+                mata: st_strscalar("`WV'", _dd_cut(st_local("wn`w'"), 80))
+                _dd_rows, mh(`MH') wavenum(`w') wave(`WV') vars(`gvars') ///
                     examples(`examples') top(`top') `nochars' `nonotes'
                 local k`w' = r(k)
                 local totnotes = `totnotes' + r(nnotes)
@@ -350,12 +396,12 @@ program define datadictionary, rclass
         tempfile MAINS
         quietly save `"`MAINS'"'
 
-        postfile `CH' str80 wavepair str32 name str40 change ///
+        postfile `CH' str244 wavepair str128 name str40 change ///
             str2000 before str2000 after using `"`CHG'"'
-        postfile `FF' int wavenum str32 name str24 kind using `"`CHGF'"'
+        postfile `FF' int wavenum str128 name str24 kind using `"`CHGF'"'
         forvalues i = 1/`= `nfiles' - 1' {
             local j = `i' + 1
-            local wp `"`macval(wn`i')' -> `macval(wn`j')'"'
+            mata: st_strscalar("`WV'", _dd_cut(st_local("wn`i'"), 80) + " -> " + _dd_cut(st_local("wn`j'"), 80))
             quietly use `"`MAINS'"', clear
             quietly keep if wavenum == `i'
             keep name type format varlab vallab vsig
@@ -372,20 +418,18 @@ program define datadictionary, rclass
             forvalues r = 1/`=_N' {
                 local nm = name[`r']
                 if _merge[`r'] == 2 {
-                    post `CH' (`"`macval(wp)'"') ("`nm'") ("variable dropped") ("") ("")
+                    post `CH' (`WV') ("`nm'") ("variable dropped") ("") ("")
                 }
                 else if _merge[`r'] == 1 {
-                    post `CH' (`"`macval(wp)'"') ("`nm'") ("variable added") ("") ("")
+                    post `CH' (`WV') ("`nm'") ("variable added") ("") ("")
                 }
                 else {
                     foreach x in type format varlab {
-                        local b = `x'0[`r']
-                        local a = `x'[`r']
-                        if `"`macval(b)'"' != `"`macval(a)'"' {
+                        if `x'0[`r'] != `x'[`r'] {
                             if "`x'" == "type"   local ct "storage type changed"
                             if "`x'" == "format" local ct "display format changed"
                             if "`x'" == "varlab" local ct "variable label changed"
-                            post `CH' (`"`macval(wp)'"') ("`nm'") ("`ct'") (`"`macval(b)'"') (`"`macval(a)'"')
+                            post `CH' (`WV') ("`nm'") ("`ct'") (`x'0[`r']) (`x'[`r'])
                             if "`x'" == "varlab" post `FF' (`j') ("`nm'") ("label")
                         }
                     }
@@ -393,14 +437,11 @@ program define datadictionary, rclass
                     local la = vallab[`r']
                     local sb = vsig0[`r']
                     local sa = vsig[`r']
-                    if `"`lb'"' != `"`la'"' | `"`macval(sb)'"' != `"`macval(sa)'"' {
+                    if vallab0[`r'] != vallab[`r'] | vsig0[`r'] != vsig[`r'] {
                         mata: _dd_window("sb", "sa")
-                        local btxt = cond(`"`lb'"' == "", "(none)", `"`lb': `macval(sb)'"')
-                        local atxt = cond(`"`la'"' == "", "(none)", `"`la': `macval(sa)'"')
-                        local btxt = substr(`"`macval(btxt)'"', 1, 2000)
-                        local atxt = substr(`"`macval(atxt)'"', 1, 2000)
-                        post `CH' (`"`macval(wp)'"') ("`nm'") ("value label set changed") ///
-                            (`"`macval(btxt)'"') (`"`macval(atxt)'"')
+                        mata: st_strscalar("`BT'", st_local("lb") == "" ? "(none)" : _dd_cut(st_local("lb") + ": " + st_local("sb"), 2000))
+                        mata: st_strscalar("`AT'", st_local("la") == "" ? "(none)" : _dd_cut(st_local("la") + ": " + st_local("sa"), 2000))
+                        post `CH' (`WV') ("`nm'") ("value label set changed") (`BT') (`AT')
                         post `FF' (`j') ("`nm'") ("categories")
                     }
                 }
@@ -452,7 +493,7 @@ program define datadictionary, rclass
 
     * ---- display ---------------------------------------------------------------------
     local overtime = (`nw' > 0)
-    di as txt _n "datadictionary 1.0.4"
+    di as txt _n "datadictionary 1.0.5"
     if `filesmode' {
         di as txt "  mode: " as res "files" as txt "    files: " as res `nfiles' ///
             as txt "    codebook rows: " as res `nvars'
@@ -462,6 +503,9 @@ program define datadictionary, rclass
         di as txt "  mode: " as res "in-memory" as txt "    source: " as res `"`srcname'"'
         di as txt "  observations: " as res `NKEPT' as txt "    variables documented: " as res `nvars'
         if `overtime' di as txt "  stitched waves (" as res "`wave'" as txt "): " as res `nw'
+        if "`wave'" != "" {
+            if `nomiss' > 0 di as txt "  observations with a missing wave, left out: " as res `nomiss'
+        }
     }
 
     quietly use `"`MAIN'"', clear
@@ -471,7 +515,8 @@ program define datadictionary, rclass
             local lastw = wavenum[`r']
             if `overtime' {
                 di as txt _n "{hline 80}"
-                di as txt "wave " as res `"`macval(wn`lastw')'"' as txt ///
+                mata: st_strscalar("`WV'", st_local("wn`lastw'"))
+                di as txt "wave " as res `WV' as txt ///
                     "  (N = " as res `N`lastw'' as txt ", variables = " as res `k`lastw'' as txt ")"
             }
             di as txt "{hline 80}"
@@ -483,11 +528,10 @@ program define datadictionary, rclass
         local nm = name[`r']
         local ty = type[`r']
         local fm = format[`r']
-        local vl = varlab[`r']
         local cf = changed[`r']
         di as res %-13s abbrev("`nm'", 12) as txt %-8s "`ty'" ///
             %-9s abbrev("`fm'", 8) as res %8.0f n[`r'] %7.1f pctmiss[`r'] ///
-            %6.0f distinct[`r'] as txt "  " %-24s abbrev(`"`macval(vl)'"', 24) _c
+            %6.0f distinct[`r'] as txt "  " %-24s abbrev(subinstr(varlab[`r'], char(10), " ", .), 24) _c
         if `overtime' & "`cf'" != "" di as err "  <- `cf'"
         else di ""
     }
@@ -497,15 +541,13 @@ program define datadictionary, rclass
         di as txt _n "Changes detected across waves:"
         quietly use `"`CHG'"', clear
         forvalues r = 1/`=_N' {
-            local wp = wavepair[`r']
             local nm = name[`r']
             local ct = change[`r']
-            local b  = before[`r']
-            local a  = after[`r']
-            di as txt "  " %-16s `"`macval(wp)'"' as res %-13s abbrev("`nm'", 12) ///
+            di as txt "  " %-16s wavepair[`r'] as res %-13s abbrev("`nm'", 12) ///
                 as txt %-26s "`ct'" _c
-            if `"`macval(b)'`macval(a)'"' != "" {
-                di as txt "  " abbrev(`"`macval(b)'"', 24) " -> " abbrev(`"`macval(a)'"', 24)
+            if before[`r'] + after[`r'] != "" {
+                di as txt "  " abbrev(subinstr(before[`r'], char(10), " ", .), 24) " -> " ///
+                    abbrev(subinstr(after[`r'], char(10), " ", .), 24)
             }
             else di ""
         }
@@ -581,7 +623,8 @@ program define datadictionary, rclass
             putexcel C`rr' = "Variables", bold
             forvalues w = 1/`nw' {
                 local ++rr
-                putexcel A`rr' = `"`macval(wn`w')'"'
+                mata: st_strscalar("`WV'", st_local("wn`w'"))
+                putexcel A`rr' = `WV'
                 putexcel B`rr' = `N`w''
                 putexcel C`rr' = `k`w''
             }
@@ -594,6 +637,7 @@ program define datadictionary, rclass
             putexcel B`rr' = `nvars'
         }
         putexcel save
+        putexcel clear
 
         * Variables sheet: the codebook.  % missing sits beside the statistics,
         * common values, labels, and notes; over-time modes add a wave column
@@ -614,7 +658,8 @@ program define datadictionary, rclass
         if `overtime' {
             quietly gen str80 wave = ""
             forvalues w = 1/`nw' {
-                quietly replace wave = `"`macval(wn`w')'"' if wavenum == `w'
+                mata: st_strscalar("`WV'", _dd_cut(st_local("wn`w'"), 80))
+                quietly replace wave = `WV' if wavenum == `w'
             }
             order wave lname value label
         }
@@ -725,7 +770,7 @@ program define _dd_flow
     syntax , FLOW(string) MAIN(string)
 
     quietly import delimited `"`flow'"', delimiter(tab) varnames(1) ///
-        stringcols(_all) clear
+        stringcols(_all) encoding("utf-8") clear
     foreach c in class var pct_answered gated_by {
         capture confirm variable `c'
         if _rc {
@@ -777,7 +822,10 @@ program define _dd_rows, rclass
 
     if `"`vars'"' == "" unab vars : _all
     local NT = _N
-    local wavelab = substr(`"`macval(wave)'"', 1, 80)
+    * text goes to -post- in string scalars, so no quote in it is parsed
+    tempname SW SL SE SN ST SC
+    scalar `SW' = ""
+    if "`wave'" != "" scalar `SW' = `wave'
     local nnotes 0
     local lblnames ""
     local k 0
@@ -839,10 +887,7 @@ program define _dd_rows, rclass
                 if `v'[`o'] != "" & (`o' == 1 | `v'[`o'] != `v'[`o' - 1]) {
                     local cur = `v'[`o']
                     local ++ct
-                    if `ct' == 1 {
-                        local ex `"`macval(cur)'"'
-                    }
-                    else local ex `"`macval(ex)', `macval(cur)'"'
+                    mata: _dd_add("ex", ", ", st_local("cur"))
                 }
                 local ++o
             }
@@ -859,14 +904,10 @@ program define _dd_rows, rclass
                     local pc = strtrim(string(100 * `ff' / `tot', "%5.1f"))
                     capture local lb : label (`v') `vv'
                     if _rc local lb "`vv'"
-                    if `j' == 1 {
-                        local ex `"`macval(lb)' (`ff', `pc'%)"'
-                    }
-                    else local ex `"`macval(ex)', `macval(lb)' (`ff', `pc'%)"'
+                    mata: _dd_add("ex", ", ", st_local("lb") + " (`ff', `pc'%)")
                 }
             }
         }
-        local ex = substr(`"`macval(ex)'"', 1, 2000)
 
         * stored notes
         local ntxt ""
@@ -876,13 +917,11 @@ program define _dd_rows, rclass
             if "`k0'" == "" | "`k0'" == "." local k0 0
             forvalues j = 1/`k0' {
                 local t : char `v'[note`j']
-                if `j' == 1 {
-                    local ntxt `"`j'. `macval(t)'"'
-                }
-                else local ntxt `"`macval(ntxt)' | `j'. `macval(t)'"'
+                * -notes drop- leaves an empty note behind
+                if `: length local t' == 0 continue
+                mata: _dd_add("ntxt", " | ", "`j'. " + st_local("t"))
+                local ++nnotes
             }
-            local nnotes = `nnotes' + `k0'
-            local ntxt = substr(`"`macval(ntxt)'"', 1, 2000)
         }
 
         * characteristics: the provenance stamp in the srctag column, all
@@ -896,29 +935,29 @@ program define _dd_rows, rclass
         if "`nochars'" == "" {
             local stc "source"
             local st : char `v'[source]
-            if `"`macval(st)'"' == "" {
+            if `: length local st' == 0 {
                 local stc "srctag"
                 local st : char `v'[srctag]
             }
-            local st = substr(`"`macval(st)'"', 1, 2000)
             local allc : char `v'[]
             foreach c of local allc {
                 if "`c'" == "`stc'" continue
                 if regexm("`c'", "^note[0-9]+$") | "`c'" == "note0" continue
                 local cv : char `v'[`c']
-                if `"`macval(ch)'"' == "" {
-                    local ch `"`c'=`macval(cv)'"'
-                }
-                else local ch `"`macval(ch)'; `c'=`macval(cv)'"'
+                mata: _dd_add("ch", "; ", "`c'=" + st_local("cv"))
             }
-            local ch = substr(`"`macval(ch)'"', 1, 2000)
         }
 
-        post `mh' (`wavenum') (`"`macval(wavelab)'"') ("`v'") ("`ty'") ("`fm'") ///
-            (`"`macval(vl)'"') ("`ll'") (`nn') (`pctm') (`dist')          ///
+        mata: st_strscalar("`SL'", st_local("vl"))
+        foreach p in "SE ex" "SN ntxt" "ST st" "SC ch" {
+            gettoken s p : p
+            local p = strtrim("`p'")
+            mata: st_strscalar("``s''", _dd_cut(st_local("`p'"), 2000))
+        }
+        post `mh' (`wavenum') (`SW') ("`v'") ("`ty'") ("`fm'") ///
+            (`SL') ("`ll'") (`nn') (`pctm') (`dist')          ///
             (`mn') (`sd') (`mi') (`md') (`mx')                            ///
-            (`"`macval(ex)'"') (`"`macval(ntxt)'"') (`"`macval(st)'"')    ///
-            (`"`macval(ch)'"')
+            (`SE') (`SN') (`ST') (`SC')
     }
 
     local lblnames : list uniq lblnames
@@ -939,11 +978,13 @@ program define _dd_postvl
     syntax , VH(name) WAVES(numlist integer >=0) LABELS(namelist)
     * alphabetical by label name, the order -uselabel- produced
     local labels : list sort labels
+    tempname TX
     foreach lname of local labels {
         mata: _dd_vlload("`lname'", 0)
         forvalues j = 1/`__dd_nv' {
+            mata: st_strscalar("`TX'", st_local("__dd_t`j'"))
             foreach w of local waves {
-                post `vh' (`w') ("`lname'") (`__dd_v`j'') (`"`macval(__dd_t`j')'"')
+                post `vh' (`w') ("`lname'") (`__dd_v`j'') (`TX')
             }
         }
     }
@@ -974,6 +1015,7 @@ program define _dd_bold
         putexcel `L'1 = `"`macval(h)'"', bold
     }
     putexcel save
+    putexcel clear
 end
 
 
@@ -1003,9 +1045,36 @@ program define _dd_dofile
     local sl = max(strrpos(`"`base'"', "/"), strrpos(`"`base'"', char(92)))
     if `sl' > 0 local base = substr(`"`base'"', `sl' + 1, .)
 
+    * text columns, by position, and dates, for the lines in the header
+    local strs ""
+    local dates ""
+    local cols ""
+    local i 0
+    local lo 0
+    foreach v in `vars' "" {
+        local ++i
+        local ty ""
+        local fm ""
+        if "`v'" != "" {
+            local ty : type `v'
+            local fm : format `v'
+        }
+        if substr("`ty'", 1, 3) == "str" {
+            local strs `strs' `v'
+            if !`lo' local lo `i'
+        }
+        else {
+            if `lo' == `i' - 1 & `lo' local cols `cols' `lo'
+            else if `lo' local cols `cols' `lo'/`=`i' - 1'
+            local lo 0
+            if substr("`fm'", 1, 2) == "%t" | substr("`fm'", 1, 3) == "%-t" ///
+                | substr("`fm'", 1, 2) == "%d" | substr("`fm'", 1, 3) == "%-d" local dates `dates' `v'
+        }
+    }
+
     tempname fh
-    file open `fh' using `"`dofile'"', write text replace
-    file write `fh' `"*! Relabel do-file written by datadictionary 1.0.4"' _n
+    quietly file open `fh' using `"`dofile'"', write text replace
+    file write `fh' `"*! Relabel do-file written by datadictionary 1.0.5"' _n
     file write `fh' `"*! Source: `srcname'"' _n
     file write `fh' `"*! Generated: `c(current_date)' `c(current_time)'"' _n
     file write `fh' `"*!"' _n
@@ -1013,10 +1082,12 @@ program define _dd_dofile
     file write `fh' `"*! notes, and characteristics after a CSV/Excel round-trip (e.g. a file sent"' _n
     file write `fh' `"*! to a collaborator working in R, Python, or Excel and returned as data)."' _n
     file write `fh' `"*! Typical round-trip:"' _n
+    if "`dates'" != "" _dd_wrap, fh(`fh') lead("*!     format") text(`dates' %18.0g)
     file write `fh' `"*!     export delimited using "share.csv", nolabel quote replace"' _n
     file write `fh' `"*!     * ...collaborator edits share.csv in R/Python/Excel and returns it..."' _n
     file write `fh' `"*!     import delimited using "share.csv", varnames(1) case(preserve) ///"' _n
-    file write `fh' `"*!         bindquote(strict) clear"' _n
+    if "`strs'" != "" _dd_wrap, fh(`fh') lead("*!         stringcols(") text(`cols') tail(") ///")
+    file write `fh' `"*!         bindquote(strict) encoding("utf-8") clear"' _n
     file write `fh' `"*!     do `base'"' _n
     file write `fh' `"*! Export with -nolabel-, which saves value-labeled variables as numeric"' _n
     file write `fh' `"*! codes; this file reattaches the code-to-label mappings.  Every command"' _n
@@ -1024,6 +1095,13 @@ program define _dd_dofile
     file write `fh' `"*! skipped rather than stopping the run; the receipt at the foot reports what"' _n
     file write `fh' `"*! did not match.  -quote- on export and -bindquote(strict)- on import keep a"' _n
     file write `fh' `"*! text value that contains a line break (a free-text answer) in one row."' _n
+    if "`strs'" != "" {
+        file write `fh' `"*! -stringcols()- numbers the text columns, so 007 stays text; change the"' _n
+        file write `fh' `"*! numbers if the columns were moved."' _n
+    }
+    if "`dates'" != "" {
+        file write `fh' `"*! The -format- line sends dates as numbers; this file restores their format."' _n
+    }
     file write `fh' "" _n
 
     * match column names exactly (not by abbreviation), so a renamed column is
@@ -1040,7 +1118,13 @@ program define _dd_dofile
         foreach lname of local lblnames {
             mata: _dd_vlload("`lname'", 1)
             forvalues j = 1/`__dd_nv' {
-                local L `"label define `lname' `__dd_v`j'' `"`macval(__dd_t`j')'"', modify"'
+                mata: st_local("m", st_local("__dd_m`j'"))
+                if "`m'" == "1" {
+                    mata: st_local("L", "mata: st_vlmodify(" + char(34) + "`lname'" + char(34) + ", `__dd_v`j'', " + st_local("__dd_t`j'") + ")")
+                }
+                else {
+                    local L `"label define `lname' `__dd_v`j'' `"`macval(__dd_t`j')'"', modify"'
+                }
                 file write `fh' `"`macval(L)'"' _n
             }
         }
@@ -1055,9 +1139,13 @@ program define _dd_dofile
         local vl : variable label `v'
         local ll : value label `v'
         if "`norecast'" == "" file write `fh' `"capture recast `ty' `v'"' _n
-        if `"`macval(vl)'"' != "" {
-            mata: st_local("vl", _dd_esc(st_local("vl")))
-            local L `"capture label variable `v' `"`macval(vl)'"'"'
+        if `: length local vl' > 0 {
+            mata: st_local("m", strofreal(_dd_hard(st_local("vl"))))
+            if `m' mata: st_local("L", "capture mata: st_varlabel(" + char(34) + "`v'" + char(34) + ", " + _dd_lit(st_local("vl")) + ")")
+            else {
+                mata: st_local("vl", _dd_esc(st_local("vl")))
+                local L `"capture label variable `v' `"`macval(vl)'"'"'
+            }
             file write `fh' `"`macval(L)'"' _n
         }
         file write `fh' `"capture format `v' `fm'"' _n
@@ -1073,12 +1161,15 @@ program define _dd_dofile
             capture local k0 = int(real("`k0'"))
             if "`k0'" == "" | "`k0'" == "." local k0 0
             forvalues j = 1/`k0' {
+                local t : char `v'[note`j']
+                if `: length local t' == 0 continue
                 if !`wrotehdr' {
                     file write `fh' `"* ---- notes ----"' _n
                     local wrotehdr 1
                 }
-                local t : char `v'[note`j']
-                mata: st_local("t", _dd_esc(st_local("t")))
+                mata: st_local("m", strofreal(_dd_hard(st_local("t"))))
+                if `m' mata: st_local("t", _dd_lit(st_local("t")))
+                else mata: st_local("t", _dd_esc(st_local("t")))
                 * -note- expands its text a second time, so no escaping
                 * survives it; the note is appended through the note0 and
                 * noteN characteristics instead.  nref holds a literal
@@ -1089,7 +1180,10 @@ program define _dd_dofile
                 local L2 `"if !_rc {"'
                 local L3 `"    local __dd_n : char `v'[note0]"'
                 local L4 `"    local __dd_n = cond(real("`macval(nref)'") < ., real("`macval(nref)'"), 0) + 1"'
-                local L5 `"    char define `v'[note`macval(nref)'] `"`macval(t)'"'"'
+                if `m' mata: st_local("L5", "    mata: st_global(" + char(34) + "`v'[note" + st_local("nref") + "]" + char(34) + ", " + st_local("t") + ")")
+                else {
+                    local L5 `"    char define `v'[note`macval(nref)'] `"`macval(t)'"'"'
+                }
                 local L6 `"    char define `v'[note0] `macval(nref)'"'
                 local L7 `"}"'
                 forvalues q = 1/7 {
@@ -1108,12 +1202,19 @@ program define _dd_dofile
             foreach c of local allc {
                 if regexm("`c'", "^note[0-9]+$") | "`c'" == "note0" continue
                 local cv : char `v'[`c']
-                mata: st_local("cv", _dd_esc(st_local("cv")))
+                mata: st_local("m", strofreal(_dd_hard(st_local("cv"))))
+                if `m' {
+                    * confirm first: st_global() would accept a missing column
+                    mata: st_local("L", "capture confirm variable `v', exact" + char(10) + "if !_rc mata: st_global(" + char(34) + "`v'[`c']" + char(34) + ", " + _dd_lit(st_local("cv")) + ")")
+                }
+                else mata: st_local("cv", _dd_esc(st_local("cv")))
                 if !`wrotehdr' {
                     file write `fh' `"* ---- characteristics (including the char[source] stamp) ----"' _n
                     local wrotehdr 1
                 }
-                local L `"capture char define `v'[`c'] `"`macval(cv)'"'"'
+                if !`m' {
+                    local L `"capture char define `v'[`c'] `"`macval(cv)'"'"'
+                }
                 file write `fh' `"`macval(L)'"' _n
             }
         }
@@ -1144,10 +1245,28 @@ program define _dd_dofile
         local vline `"`vline' `v'"'
     }
     local T`++nT' `"`vline'"'
+    local T`++nT' `"local __dd_text ///"'
+    local vline "   "
+    foreach v of local strs {
+        if strlen(`"`vline' `v' ///"') > 77 {
+            local T`++nT' `"`vline' ///"'
+            local vline "   "
+        }
+        local vline `"`vline' `v'"'
+    }
+    if "`strs'" == "" local T`nT' `"local __dd_text """'
+    else local T`++nT' `"`vline'"'
+    local T`++nT' `"local __dd_other """'
     local T`++nT' `"local __dd_missing """'
     local T`++nT' `"foreach __dd_v of local __dd_expected {"'
     local T`++nT' `"    capture confirm variable @__dd_v|, exact"'
     local T`++nT' `"    if _rc local __dd_missing "@__dd_missing| @__dd_v|""'
+    local T`++nT' `"    else {"'
+    local T`++nT' `"        local __dd_s : list __dd_v in __dd_text"'
+    local T`++nT' `"        capture confirm string variable @__dd_v|, exact"'
+    local T`++nT' `"        if (_rc == 0) != @__dd_s| ///"'
+    local T`++nT' `"            local __dd_other "@__dd_other| @__dd_v|""'
+    local T`++nT' `"    }"'
     local T`++nT' `"}"'
     local T`++nT' `"capture unab __dd_present : _all"'
     local T`++nT' `"local __dd_extra : list __dd_present - __dd_expected"'
@@ -1160,6 +1279,8 @@ program define _dd_dofile
     local T`++nT' `"display as text "  restored (matched) : @__dd_nr|""'
     local T`++nT' `"if "@__dd_missing|" != "" display as text ///"'
     local T`++nT' `"    "{p 2 4 2}NOT found (renamed or dropped?):@__dd_missing|{p_end}""'
+    local T`++nT' `"if "@__dd_other|" != "" display as text ///"'
+    local T`++nT' `"    "{p 2 4 2}text read as numbers, or numbers as text:@__dd_other|{p_end}""'
     local T`++nT' `"if "@__dd_extra|" != "" display as text ///"'
     local T`++nT' `"    "{p 2 4 2}extra columns (added, not in codebook): @__dd_extra|{p_end}""'
     local T`++nT' `"display as text "{hline 64}""'
@@ -1169,6 +1290,27 @@ program define _dd_dofile
         file write `fh' `"`macval(L)'"' _n
     }
     file close `fh'
+end
+
+
+* ---------------------------------------------------------------------------
+* _dd_wrap: write a comment line, wrapped so that no line is over 77 characters
+* ---------------------------------------------------------------------------
+program define _dd_wrap
+    version 16.0
+    syntax , FH(name) LEAD(string) TEXT(string) [ TAIL(string) ]
+    local line `"`lead'"'
+    local sep = cond(substr(`"`lead'"', -1, 1) == "(", "", " ")
+    foreach w of local text {
+        if strlen(`"`line'`sep'`w' ///"') > 73 {
+            file write `fh' `"`line' ///"' _n
+            local line "*!            "
+            local sep " "
+        }
+        local line `"`line'`sep'`w'"'
+        local sep " "
+    }
+    file write `fh' `"`line'`tail'"' _n
 end
 
 
@@ -1198,7 +1340,7 @@ program define _dd_dict
     local dataref `"`dbase'.txt"'
 
     tempname fh
-    file open `fh' using `"`dictionary'"', write text replace
+    quietly file open `fh' using `"`dictionary'"', write text replace
     file write `fh' `"infile dictionary using "`dataref'" {"' _n
     file write `fh' `"    _first(2)"' _n
     file write `fh' `"    * datadictionary dictionary for `srcname'"' _n
@@ -1219,8 +1361,8 @@ program define _dd_dict
         local vl : variable label `v'
         * a dictionary quotes labels with "; embedded double quotes would break
         * the line, so soften them to single quotes (the do-file keeps them exact)
-        local vl = subinstr(`"`macval(vl)'"', char(34), "'", .)
-        if `"`macval(vl)'"' != "" {
+        mata: st_local("vl", subinstr(subinstr(subinstr(st_local("vl"), char(34), "'"), char(13), " "), char(10), " "))
+        if `: length local vl' > 0 {
             file write `fh' `"    `ty' `v' "`macval(vl)'""' _n
         }
         else file write `fh' `"    `ty' `v'"' _n
@@ -1229,15 +1371,22 @@ program define _dd_dict
     file close `fh'
     * free-format -infile- skips an empty field, so a missing number shifts a row
     local missn ""
+    local dates ""
     foreach v of local vars {
         capture confirm numeric variable `v'
         if _rc continue
+        local fm : format `v'
+        if regexm("`fm'", "^%-?[td]") local dates `dates' `v'
         quietly count if missing(`v')
         if r(N) > 0 local missn `missn' `v'
     }
     if "`missn'" != "" {
         display as txt "note: these numeric variables have missing values: " as res "`missn'"
         display as txt "      infile would misplace the values in those rows; use a CSV file and dofile()"
+    }
+    if "`dates'" != "" {
+        display as txt "note: these variables are dates: " as res "`dates'"
+        display as txt "      type " as res "format `dates' %18.0g" as txt " before the export; infile cannot read a formatted date"
     }
 end
 
@@ -1253,6 +1402,48 @@ string scalar _dd_esc(string scalar s)
 {
     s = subinstr(s, char(96), char(92) + char(96))
     return(subinstr(s, char(36), char(92) + char(36)))
+}
+
+// 1 when s cannot be written between compound quotes on one do-file line
+real scalar _dd_hard(string scalar s)
+{
+    return(strpos(s, char(34) + char(39)) > 0 | strpos(s, char(96) + char(34)) > 0 |
+        strpos(s, char(92) + char(36)) > 0 | strpos(s, char(92) + char(96)) > 0 |
+        strpos(s, char(10)) > 0 | strpos(s, char(13)) > 0)
+}
+
+// s as a Mata string expression that a do-file can contain on one line
+string scalar _dd_lit(string scalar s)
+{
+    real scalar   i
+    real rowvector c
+    string scalar q
+
+    q = char(34)
+    c = (34, 36, 96, 39, 10, 13)
+    for (i = 1; i <= cols(c); i++) s = subinstr(s, char(c[i]), char(1) + strofreal(c[i]) + char(2))
+    s = subinstr(subinstr(s, char(1), q + "+char("), char(2), ")+" + q)
+    return(q + s + q)
+}
+
+// append text to a local
+void _dd_add(string scalar name, string scalar sep, string scalar text)
+{
+    st_local(name, st_local(name) == "" ? text : st_local(name) + sep + text)
+}
+
+// the first n bytes of s, without half of a multi-byte character
+string scalar _dd_cut(string scalar s, real scalar n)
+{
+    if (strlen(s) <= n) return(s)
+    while (n > 0 & _dd_cont(s, n + 1)) n--
+    return(substr(s, 1, n))
+}
+
+// 1 when two paths name the same file
+real scalar _dd_same(string scalar a, string scalar b)
+{
+    return(strlower(pathresolve(pwd(), a)) == strlower(pathresolve(pwd(), b)))
 }
 
 // two label sets that share their first 1,800 characters are shown from just
@@ -1298,8 +1489,10 @@ void _dd_vlload(string scalar lname, real scalar esc)
     st_local("__dd_nv", strofreal(rows(v)))
     for (j = 1; j <= rows(v); j++) {
         st_local("__dd_v" + strofreal(j), strofreal(v[j], "%21.0g"))
-        if (esc) st_local("__dd_t" + strofreal(j), _dd_esc(t[j]))
-        else     st_local("__dd_t" + strofreal(j), substr(t[j], 1, 2000))
+        st_local("__dd_m" + strofreal(j), strofreal(_dd_hard(t[j])))
+        if (!esc)              st_local("__dd_t" + strofreal(j), _dd_cut(t[j], 2000))
+        else if (_dd_hard(t[j])) st_local("__dd_t" + strofreal(j), _dd_lit(t[j]))
+        else                   st_local("__dd_t" + strofreal(j), _dd_esc(t[j]))
     }
 }
 end
