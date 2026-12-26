@@ -1398,7 +1398,7 @@ program define _dd_dict
     if `dt' > 0 local dbase = substr(`"`dbase'"', 1, `dt' - 1)
     local dataref `"`dbase'.txt"'
 
-    tempname fh
+    tempname fh LB
     quietly file open `fh' using `"`dictionary'"', write text replace
     file write `fh' `"infile dictionary using "`dataref'" {"' _n
     file write `fh' `"    _first(2)"' _n
@@ -1422,7 +1422,8 @@ program define _dd_dict
         * the line, so soften them to single quotes (the do-file keeps them exact)
         mata: st_local("vl", subinstr(subinstr(subinstr(st_local("vl"), char(34), "'"), char(13), " "), char(10), " "))
         if `: length local vl' > 0 {
-            file write `fh' `"    `ty' `v' "`macval(vl)'""' _n
+            mata: st_strscalar("`LB'", st_local("vl"))
+            file write `fh' "    `ty' `v' " _char(34) (`LB') _char(34) _n
         }
         else file write `fh' `"    `ty' `v'"' _n
     }
