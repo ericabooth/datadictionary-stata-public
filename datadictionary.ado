@@ -36,6 +36,7 @@ program define datadictionary, rclass
         DOfile(string) DICTionary(string) NORECast       ///
         EXAMples(integer 3) TOP(integer 5)               ///
         NOCHars NONotes FLOW(string) ]
+    mata: _dd_plain("excel saving dofile dictionary")
 
     * ---- option validation ---------------------------------------------------
     if `examples' < 1 {
@@ -217,15 +218,18 @@ program define datadictionary, rclass
         local ++nin
         local in`nin' `"`flow'"'
     }
-    foreach o in excel saving dofile dictionary {
-        if `"``o''"' == "" continue
+    * (by name first; with replace, also a link to one of them)
+    foreach how in same link {
+      foreach o in excel saving dofile dictionary {
+        if `"``o''"' == "" | ("`how'" == "link" & "`replace'" == "") continue
         forvalues i = 1/`nin' {
-            mata: st_local("clash", strofreal(_dd_same(st_local("`o'"), st_local("in`i'"))))
+            mata: st_local("clash", strofreal(_dd_`how'(st_local("`o'"), st_local("in`i'"))))
             if `clash' {
                 di as err `"`o'(): ``o'' is a file that this command reads; choose another name"'
                 exit 198
             }
         }
+      }
     }
 
     * ---- in-memory mode: sample selection ---------------------------------------
@@ -1522,7 +1526,62 @@ string scalar _dd_cut(string scalar s, real scalar n)
 // 1 when two paths name the same file
 real scalar _dd_same(string scalar a, string scalar b)
 {
-    return(strlower(_dd_abs(a)) == strlower(_dd_abs(b)))
+    return(ustrlower(ustrnormalize(_dd_abs(a), "nfc")) == ustrlower(ustrnormalize(_dd_abs(b), "nfc")))
+}
+
+// 1 when out is a link to the file in, or in is a link to out.  Two names with
+// the same bytes are told apart by writing out again as a separate file, so
+// that a later write to out cannot change in.
+real scalar _dd_link(string scalar out0, string scalar in0)
+{
+    real scalar   fh, gone
+    string scalar s, out, in
+
+    out = _dd_abs(out0)
+    in = _dd_abs(in0)
+    if (!fileexists(out) | !fileexists(in)) return(0)
+    s = _dd_bytes(out, .)
+    if (s == "") return(0)
+    if (s != _dd_bytes(in, strlen(s))) return(0)
+    if (_unlink(out)) return(0)
+    gone = !fileexists(in)
+    fh = fopen(out, "w")
+    fwrite(fh, s)
+    fclose(fh)
+    return(gone)
+}
+
+// all bytes of a file; "" if its size is not want, or is over 1 GB
+string scalar _dd_bytes(string scalar f, real scalar want)
+{
+    real scalar   fh, n
+    string scalar s
+
+    fh = _fopen(f, "r")
+    if (fh < 0) return("")
+    fseek(fh, 0, 1)
+    n = ftell(fh)
+    fseek(fh, 0, -1)
+    s = (n > 0 & n <= 1e9 & (want >= . | n == want) ? fread(fh, n) : "")
+    fclose(fh)
+    return(s)
+}
+
+// stop when the value of an option contains a character that Stata would expand
+void _dd_plain(string scalar opts)
+{
+    string rowvector o
+    string scalar    s
+    real scalar      i
+
+    o = tokens(opts)
+    for (i = 1; i <= cols(o); i++) {
+        s = st_local(o[i])
+        if (strpos(s, char(96)) | regexm(s, "[" + char(36) + "]([A-Za-z_]|" + char(123) + ")")) {
+            errprintf("%s() may not contain a backtick or a dollar sign followed by a letter\n", o[i])
+            exit(198)
+        }
+    }
 }
 
 // the full path of f; the change of folder resolves ~ and linked folders
