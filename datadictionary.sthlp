@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.0.6  2026-12-27}{...}
+{* *! version 1.0.7  2026-12-27}{...}
 {viewerjumpto "Syntax" "datadictionary##syntax"}{...}
 {viewerjumpto "Description" "datadictionary##description"}{...}
 {viewerjumpto "Options" "datadictionary##options"}{...}
@@ -272,8 +272,9 @@ open each file and its containing folder are printed at the end.  Clicking one
 asks your operating system to open that path with whatever application it
 normally uses, the same as double-clicking the file in Finder or Explorer.  The
 links read global macros whose names start with {cmd:DD_}.  {cmd:excel()} uses
-{help putexcel} and clears its settings, so run {cmd:putexcel set} again
-afterwards for a workbook of your own.
+{help putexcel}.  It first saves and closes a workbook that you have open in
+{cmd:putexcel}, and it clears the {cmd:putexcel} settings, so run
+{cmd:putexcel set} again afterwards for a workbook of your own.
 {cmd:excel(}{it:filename}{cmd:)} writes:{p_end}
 
 {p2colset 8 26 28 2}{...}

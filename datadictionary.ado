@@ -1,6 +1,11 @@
-*! version 1.0.6  27dec2026  Eric A. Booth and Elizabeth Teas
+*! version 1.0.7  27dec2026  Eric A. Booth and Elizabeth Teas
 *! datadictionary: enhanced, over-time-ready codebook generator
 *! (a modern descsave)
+* 1.0.7  27dec2026  excel() works in a folder with an accented name and saves a
+*                   workbook that putexcel has open; paths that start with ~ or
+*                   go through a linked folder are recognized as input files;
+*                   with files() or folder(), the label of the saving()
+*                   dataset names the files documented
 * 1.0.6  27dec2026  relabel do-file: the import line has asdouble; labels, notes,
 *                   and characteristics may start with an apostrophe or end in
 *                   a backtick
@@ -504,7 +509,7 @@ program define datadictionary, rclass
 
     * ---- display ---------------------------------------------------------------------
     local overtime = (`nw' > 0)
-    di as txt _n "datadictionary 1.0.6"
+    di as txt _n "datadictionary 1.0.7"
     if `filesmode' {
         di as txt "  mode: " as res "files" as txt "    files: " as res `nfiles' ///
             as txt "    codebook rows: " as res `nvars'
@@ -592,7 +597,20 @@ program define datadictionary, rclass
             label variable wavenum "wave order"
             capture label variable changed "changed vs previous wave"
         }
-        label data "datadictionary codebook: `srcname'"
+        * with files() or folder() the label names the files documented, or
+        * their number when the names do not fit in the 80 characters
+        if `filesmode' {
+            local srcname ""
+            forvalues i = 1/`nfiles' {
+                local bn `"`file`i''"'
+                local sl = max(strrpos(`"`bn'"', "/"), strrpos(`"`bn'"', char(92)))
+                if `sl' > 0 local bn = substr(`"`bn'"', `sl' + 1, .)
+                local srcname `"`srcname' `bn'"'
+            }
+            if ustrlen(`"`srcname'"') > 55 local srcname " `nfiles' files"
+            local srcname = substr(`"`srcname'"', 2, .)
+        }
+        label data `"datadictionary codebook: `srcname'"'
         quietly compress
         quietly save `"`saving'"', replace
         di as txt _n "wrote " as res `"`saving'"'
@@ -600,12 +618,25 @@ program define datadictionary, rclass
 
     * ---- excel(): multi-sheet workbook ------------------------------------------------
     if `"`excel'"' != "" {
+        * a workbook of the user's that putexcel has open is saved first
+        capture quietly putexcel save
+        if _rc == 0 di as txt "note: the workbook that putexcel had open was saved and closed"
+        * Stata cannot reopen a workbook in a folder with an accented name, so
+        * that workbook is built in the temporary folder and then copied
+        local xl `"`excel'"'
+        local xltmp = (strlen(`"`excel'"') != ustrlen(`"`excel'"'))
+        if `xltmp' {
+            tempfile xlt
+            local xl `"`xlt'.xlsx"'
+            di as txt "(the workbook is built in the temporary folder and then copied)"
+        }
+        capture noisily {
         * Overview sheet (created first so it is the workbook's first sheet)
         * (a workbook that could not be saved earlier leaves a file handle that
         * -putexcel clear- keeps and that stops the next -putexcel set-)
         capture putexcel clear
         capture mata: rmexternal("__putexcel_open_fhandle")
-        putexcel set `"`excel'"', sheet("Overview") replace open
+        putexcel set `"`xl'"', sheet("Overview") replace open
         putexcel A1 = "datadictionary codebook", bold
         putexcel A2 = "Generated"
         putexcel B2 = "`c(current_date)' `c(current_time)'"
@@ -664,10 +695,10 @@ program define datadictionary, rclass
         if !`overtime' quietly drop wave changed
         else order wave name, first
         if _N > 0 {
-            quietly export excel using `"`excel'"', sheet("Variables") ///
+            quietly export excel using `"`xl'"', sheet("Variables") ///
                 sheetreplace firstrow(variables)
         }
-        _dd_bold, file(`"`excel'"') sheet("Variables")
+        _dd_bold, file(`"`xl'"') sheet("Variables")
 
         * ValueLabels sheet
         quietly use `"`VLAB'"', clear
@@ -681,21 +712,31 @@ program define datadictionary, rclass
         }
         quietly drop wavenum
         if _N > 0 {
-            quietly export excel using `"`excel'"', sheet("ValueLabels") ///
+            quietly export excel using `"`xl'"', sheet("ValueLabels") ///
                 sheetreplace firstrow(variables)
         }
-        _dd_bold, file(`"`excel'"') sheet("ValueLabels")
+        _dd_bold, file(`"`xl'"') sheet("ValueLabels")
 
         * Changes sheet (files mode only: see the change-detection note above)
         if `filesmode' {
             quietly use `"`CHG'"', clear
             if _N > 0 {
-                quietly export excel using `"`excel'"', sheet("Changes") ///
+                quietly export excel using `"`xl'"', sheet("Changes") ///
                     sheetreplace firstrow(variables)
             }
-            _dd_bold, file(`"`excel'"') sheet("Changes")
+            _dd_bold, file(`"`xl'"') sheet("Changes")
         }
 
+        if `xltmp' quietly copy `"`xl'"' `"`excel'"', replace
+        }
+        local rc = _rc
+        if `xltmp' capture erase `"`xl'"'
+        if `rc' {
+            * leave putexcel usable after a workbook that could not be saved
+            capture putexcel clear
+            capture mata: rmexternal("__putexcel_open_fhandle")
+            exit `rc'
+        }
         di as txt "wrote " as res `"`excel'"'
     }
 
@@ -1090,7 +1131,7 @@ program define _dd_dofile
 
     tempname fh
     quietly file open `fh' using `"`dofile'"', write text replace
-    file write `fh' `"*! Relabel do-file written by datadictionary 1.0.6"' _n
+    file write `fh' `"*! Relabel do-file written by datadictionary 1.0.7"' _n
     file write `fh' `"*! Source: `srcname'"' _n
     file write `fh' `"*! Generated: `c(current_date)' `c(current_time)'"' _n
     file write `fh' `"*!"' _n
@@ -1480,7 +1521,29 @@ string scalar _dd_cut(string scalar s, real scalar n)
 // 1 when two paths name the same file
 real scalar _dd_same(string scalar a, string scalar b)
 {
-    return(strlower(pathresolve(pwd(), a)) == strlower(pathresolve(pwd(), b)))
+    return(strlower(_dd_abs(a)) == strlower(_dd_abs(b)))
+}
+
+// the full path of f; the change of folder resolves ~ and linked folders
+string scalar _dd_abs(string scalar f)
+{
+    string scalar old, d, b
+
+    old = pwd()
+    pathsplit(f, d, b)
+    if (d == "") return(pathresolve(old, b))
+    if (d == "~" | substr(d, 1, 2) == "~/" | substr(d, 1, 2) == "~" + char(92)) {
+        if (_chdir("~") == 0) {
+            d = pathjoin(pwd(), "." + substr(d, 2, .))
+            (void) _chdir(old)
+        }
+    }
+    d = pathresolve(old, d)
+    if (_chdir(d) == 0) {
+        d = pwd()
+        (void) _chdir(old)
+    }
+    return(pathresolve(d, b))
 }
 
 // two label sets that share their first 1,800 characters are shown from just

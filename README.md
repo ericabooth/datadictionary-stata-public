@@ -245,7 +245,8 @@ See `help datadictionary` for details on every option.
 
 ## Changes
 
-- **1.0.6** (2026-12-27): the import line in the header of the relabel do-file has `asdouble`, so numbers keep their precision. Labels, notes, and characteristics may start with an apostrophe or end in a backtick. `folder()` stops at a file name with a macro character.
+- **1.0.7** (2026-12-27): `excel()` works in a folder with an accented name, and it first saves a workbook that `putexcel` has open. A path that starts with `~` or goes through a linked folder is recognized as an input file. With `files()` or `folder()`, the label of the `saving()` dataset names the files that were documented.
+- **1.0.6** (2026-12-27): the import line in the header of the relabel do-file has `asdouble`, so numbers are read in double precision. Labels, notes, and characteristics may start with an apostrophe or end in a backtick. `folder()` stops at a file name with a macro character.
 - **1.0.5** (2026-12-27): the header of the relabel do-file gives the import line with `stringcols()` for the text columns, and its receipt names a column that came back as text instead of numbers or the reverse. An output file may not be a file that the command reads.
 - **1.0.4** (2026-12-26): value-label sets are compared at full length, and `dictionary()` prints a note when a numeric variable has missing values.
 - **1.0.3** (2026-12-10): the relabel do-file and its messages fit an 80-column window.
