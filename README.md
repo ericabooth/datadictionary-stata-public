@@ -1,46 +1,42 @@
 # datadictionary
 
-Build an Excel codebook that lets a researcher size up a dataset at a glance: a
-modern `descsave`.
+`datadictionary` writes an Excel codebook for a Stata dataset, with one row per
+variable. It is a modern `descsave`.
 
-Point `datadictionary` at the data in memory and it writes one row per
-variable that puts the statistics, **% missing**, distinct count, common
-values, variable and value labels, and stored `notes` side by side in a
-`Variables` worksheet. On one screen you see each variable's type, how complete
-it is, what its codes mean, and what values are common in it. Assembling that by
-hand means running `describe`, `summarize`, `codebook`, and `tab` and comparing
-the outputs. Everything goes to the screen, to a
-machine-readable `.dta`, and to the Excel workbook, including the
-`char varname[source]` provenance stamp written by the companion `srctag` and
-`combineall` tools (shown in the `srctag` column).
+The `Variables` worksheet puts the statistics, % missing, distinct count, common
+values, variable and value labels, and stored `notes` side by side, so you can
+see each variable's type, how complete it is, what its codes mean, and what
+values are common in it. Assembling that by hand means running `describe`,
+`summarize`, `codebook`, and `tab` and comparing the outputs. The results go to
+the screen, to a machine-readable `.dta`, and to the Excel workbook. The
+`srctag` column has the `char varname[source]` provenance stamp written by the
+companion `srctag` and `combineall` tools.
 
-That works on any cross-sectional dataset. When a study runs in waves, point
-`datadictionary` at the wave files (`files()` or `folder()`) and it stacks a
-per-wave row for every variable and adds a `changed` column that flags a
-variable whose label was reworded or whose categories shifted since the
-previous wave. That is the signal that a variable may have stopped meaning what
-it used to mean.
-Change detection needs the original wave files: stitching waves into one file
-destroys per-wave value labels, since after `append` only one definition per
-label name survives. Run it before or alongside stitching to keep that
+This works on any cross-sectional dataset. When a study runs in waves, name the
+wave files with `files()` or `folder()`. The command then writes a row for every
+variable in every wave, and adds a `changed` column that flags a variable whose
+label was reworded or whose categories shifted since the previous wave. A flag
+is a signal that the variable may no longer mean what it used to mean.
+Change detection needs the original wave files, because stitching waves into one
+file destroys the per-wave value labels: `append` keeps only one definition per
+label name. Run `datadictionary` before or alongside stitching to keep that
 history.
 
 In-memory mode documents the dataset in memory (optionally restricted by
-`varlist`/`if`/`in`), and with `wave(varname)` documents a stitched file with
+`varlist`/`if`/`in`), and with `wave(varname)` it documents a stitched file with
 one codebook row per variable per wave. A variable that is all-missing within a
 wave shows `pctmiss` 100 for that wave, meaning *absent or never answered*: in a
-stitched file the two cannot be told apart. The caller's data are preserved and
-restored untouched in both modes. There are no dependencies beyond
-Stata 16.0.
+stitched file the two cannot be told apart. Both modes preserve and restore the
+data in memory. The command has no dependencies beyond Stata 16.0.
 
-In-memory mode also writes a **relabel do-file** (`dofile()`), the classic
-`descsave` idea, which re-applies each variable's label, value label, format,
-storage type, notes, and characteristics after a dataset has been round-tripped
-through CSV/Excel and another package (R, Python, a collaborator's
-spreadsheet). It is `capture`-guarded and prints a re-ingestion receipt, so a
-renamed or dropped column is skipped and reported rather than silently
-mislabeled. An optional `dictionary()` writes a legacy `infile` dictionary
-(`.dct`) for a typed whitespace-delimited read.
+In-memory mode can also write a relabel do-file (`dofile()`), an idea taken from
+`descsave`. After a dataset has gone out to CSV or Excel and through another
+package (R, Python, a collaborator's spreadsheet), the do-file re-applies each
+variable's label, value label, format, storage type, notes, and characteristics.
+Its lines are guarded with `capture`, and it prints a receipt at the end, so a
+renamed or dropped column is skipped and reported and does not get the wrong
+label. An optional `dictionary()` writes a legacy `infile` dictionary (`.dct`)
+for a typed whitespace-delimited read.
 
 ## Install
 
@@ -93,9 +89,8 @@ the other outputs, and their containing folder.
 ### Round-tripping data through R, Python, or Excel
 
 A CSV or Excel file contains the values but none of the labels, formats, notes, and
-characteristics Stata attaches to them. `dofile()` writes those as runnable
-code, so a dataset can leave Stata and come back with each variable's metadata
-restored. The dataset's own label, notes, and characteristics are not part of the
+characteristics Stata attaches to them. `dofile()` writes those as a do-file that
+you run after you read the data back into Stata. The dataset's own label, notes, and characteristics are not part of the
 do-file, so set those again yourself:
 
 ```stata
@@ -119,8 +114,8 @@ do staff_relabel
 ```
 
 The generated do-file sets `varabbrev off`, and each line that refers to a column is
-guarded with `capture`, so a column the collaborator renamed or dropped is **skipped, not
-fuzzily relabeled**, and a *receipt* at the foot lists which expected variables
+guarded with `capture`, so a column the collaborator renamed or dropped is skipped and
+is not matched to a similar name. A *receipt* at the end lists which expected variables
 went missing, which extra columns appeared, and which columns came back as text
 instead of numbers or the reverse. Export with `nolabel`, which
 writes numeric codes. If you export the text labels instead, the column comes
@@ -135,9 +130,8 @@ format back.
 
 The optional `dictionary()` writes a legacy free-format `infile` dictionary
 (`.dct`) that `infile` uses to read a **whitespace-delimited** export in one typed step. A
-`.dct` records storage type and variable label only, with no value labels,
-notes, or characteristics, so the do-file is the complete tool. The dictionary
-is there for teams that want one:
+`.dct` records storage type and variable label only. Value labels, notes, and
+characteristics need the do-file. If your team wants a dictionary, write it like this:
 
 ```stata
 datadictionary, dictionary(staff) replace
@@ -151,23 +145,22 @@ one column to the left without an error. `datadictionary` prints a note that nam
 the numeric variables with missing values. For those data, use the CSV file and the
 `dofile()` steps above.
 
-The Excel workbook contains an `Overview` sheet (sources, N and variable
-count per wave, generation date, notes count); a `Variables` sheet, **the
-codebook**, giving one row per variable (per variable-wave over time) with
-statistics, **% missing**, distinct count, common values, labels, and notes
-side by side; a `ValueLabels` sheet (label name, value, text); and, in files
-mode, a
-`Changes` sheet (one row per detected change: wave-pair, variable, change type,
-before, after). Header rows are bold.
+### Sheets in the workbook
 
-There is **no separate Missingness sheet**: `% missing` is a column in the
-`Variables` codebook, so over time you read a variable's missingness down its
-wave rows. Over-time modes also add a **`changed`** column that flags any
-variable whose label was reworded or whose value-label categories shifted from
-the previous wave. Treat that flag as a signal that the variable may have
-stopped meaning what it used to mean. (A stitched panel keeps only one label set per variable, so in-memory
-`wave()` mode leaves `changed` blank; run files mode over the original wave
-files to populate it.)
+- `Overview`: sources, N and variable count per wave, generation date, and notes
+  count.
+- `Variables`: the codebook. It has one row per variable (per variable-wave over
+  time), with columns for the statistics, % missing, distinct count, common values,
+  labels, and notes. Over-time modes add the `changed` column.
+- `ValueLabels`: label name, value, and text.
+- `Changes` (files mode only): one row per detected change, with the wave pair,
+  variable, change type, before, and after.
+
+Header rows are bold. There is no separate sheet for missingness. To follow a
+variable's missingness over time, read `% missing` down its wave rows in the
+`Variables` sheet. A stitched panel keeps only one label set per variable, so
+in-memory `wave()` mode leaves `changed` blank. Run files mode over the original
+wave files to fill it in.
 
 ## Syntax
 
@@ -214,13 +207,13 @@ See `help datadictionary` for details on every option.
 
 - Roger Newson's `descsave` (SSC) exports variable-level attributes to a
   dataset or do-file; `datadictionary` adds over-time change detection, missingness
-  patterns, example values, and the notes/chars/srctag harvest.
+  patterns, example values, notes, characteristics, and the `srctag` tags.
 - Kishor Das's `codebookout` (SSC) writes a one-dataset codebook to Excel;
   `datadictionary` adds the multi-wave file comparison and the multi-sheet workbook
   (value labels and changes, with % missing in the codebook sheet).
-- Built-in `codebook` prints a rich per-variable report but stores no
-  machine-readable product; `datadictionary` writes one (`saving()`) plus the Excel
-  workbook, and tracks how the file changes across waves.
+- Built-in `codebook` prints a detailed report on each variable but does not save
+  it in a machine-readable form. `datadictionary` saves the codebook as a dataset
+  (`saving()`) and as an Excel workbook, and it tracks how the file changes across waves.
 
 ## Limitations in v1.0.x
 
